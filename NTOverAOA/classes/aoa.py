@@ -15,14 +15,18 @@ def is_accessory_id(vid, pid):
     return vid == ACCESSORY_VID and pid in ACCESSORY_PIDS
 
 
-def find_device(known_devices):
+def find_device(known_devices, backend=None):
     ids = set(known_devices)
-    return usb.core.find(custom_match=lambda d: (d.idVendor, d.idProduct) in ids)
-
-
-def find_accessory():
     return usb.core.find(
-        custom_match=lambda d: (d.idVendor, d.idProduct) in ACCESSORY_IDS
+        backend=backend,
+        custom_match=lambda d: (d.idVendor, d.idProduct) in ids,
+    )
+
+
+def find_accessory(backend=None):
+    return usb.core.find(
+        backend=backend,
+        custom_match=lambda d: (d.idVendor, d.idProduct) in ACCESSORY_IDS,
     )
 
 

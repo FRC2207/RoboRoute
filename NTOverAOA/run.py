@@ -411,7 +411,7 @@ class TKApp:
         self._update_ip_field()
 
     def _on_ds_ip(self, _ip):
-        self.root.after(0, self._update_ip_field)
+        self._post(self._update_ip_field)
 
     def _update_ip_field(self):
         mode = IPSource(self.ip_mode_var.get())
@@ -441,7 +441,7 @@ class TKApp:
 
         ip = self.ds.fetch_once(timeout=2.0)
         if ip:
-            self.root.after(0, self._update_ip_field)
+            self._update_ip_field()
             return ip
 
         return None
@@ -504,8 +504,7 @@ class TKApp:
             install_apk(apk_path, serial)
 
         except Exception as e:  # noqa: BLE001 - worker boundary must report install failures
-            self.root.after(
-                0,
+            self._post(
                 lambda error=e: messagebox.showwarning(
                     None,
                     f"APK install failed: {error}",
@@ -513,8 +512,7 @@ class TKApp:
             )
 
         else:
-            self.root.after(
-                0,
+            self._post(
                 lambda: messagebox.showinfo(
                     "Success",
                     f"Install of {os.path.basename(apk_path)} on {label} was successful",
@@ -523,7 +521,7 @@ class TKApp:
 
         finally:
             self._install_lock.release()
-            self.root.after(0, self._reset_apk_install_button)
+            self._post(self._reset_apk_install_button)
 
     def _reset_apk_install_button(self):
         if self.apk_install_btn is not None:
@@ -531,9 +529,16 @@ class TKApp:
 
         self._sync_apk_install_button()
 
+    def _post(self, func, *args):
+        """Run func on the Tk thread; drop it if the window is already gone."""
+        try:
+            self.root.after(0, func, *args)
+        except (RuntimeError, tk.TclError):
+            pass
+
     def _log(self, msg):
         if threading.current_thread() is not threading.main_thread():
-            self.root.after(0, self._log, msg)
+            self._post(self._log, msg)
             return
 
         self._append_log(msg)
@@ -597,12 +602,12 @@ class TKApp:
 
     def _bridge_state(self, name, state):
         connection_state = ConnectionState(state)
-        self.root.after(0, self._set_connection_state, name, connection_state)
+        self._post(self._set_connection_state, name, connection_state)
 
         if name == "nt" and connection_state is ConnectionState.CONNECTED:
-            self.root.after(0, self._mark_connected)
+            self._post(self._mark_connected)
         elif connection_state is ConnectionState.DISCONNECTED:
-            self.root.after(0, self._mark_disconnected)
+            self._post(self._mark_disconnected)
 
     def _mark_connected(self):
         self.connected = True
@@ -615,7 +620,7 @@ class TKApp:
         self.connect_btn.config(text="Connect")
 
     def _on_subscription(self, key, info):
-        self.root.after(0, self._apply_subscription_update, key, info)
+        self._post(self._apply_subscription_update, key, info)
 
     def _apply_subscription_update(self, key, info):
         if key is None:
@@ -666,7 +671,7 @@ class TKApp:
         if not label or not self._candidates:
             messagebox.showwarning(
                 "Missing",
-                "Plug in the device and select a the USB device.",
+                "Plug in the device and select the USB device.",
             )
             return
 
@@ -683,11 +688,17 @@ class TKApp:
             self._rescan_for_usb_devices()
             return
 
+        if not self.bridge.start(ip, (match[0], match[1])):
+            messagebox.showwarning(
+                "Busy",
+                "The previous connection is still closing. Try again in a moment.",
+            )
+            return
+
         self.connected = False
         self._connecting = True
 
         self.connect_btn.config(text="Cancel")
-        self.bridge.start(ip, (match[0], match[1]))
 
     def _disconnect(self):
         self.bridge.stop()

@@ -5,7 +5,17 @@ import time
 
 import ntcore
 
-from StructDataStuff import SchemaRegistry, struct_name
+from StructDataStuff import SchemaRegistry, _extract_nested, _strip_wrapper, struct_name
+
+
+def _schema_body(schema):
+    """Convert `struct Name { ... }` to the WPILib schema body for /.schema.
+
+    Inline nested structs are replaced with references; each nested struct is
+    registered and published under its own name.
+    """
+    text, _nested = _extract_nested(_strip_wrapper(schema))
+    return text.strip()
 
 
 def value_to_json(v):
@@ -21,6 +31,34 @@ def value_to_json(v):
         json.dumps(value)
     except TypeError:
         return str(value)
+    return value
+
+
+_FLOAT_TYPES = ("double", "float")
+_FLOAT_ARRAY_TYPES = ("double[]", "float[]")
+
+
+def _coerce_for_type(value, type_str):
+    """Match a JSON value to an existing topic's type.
+
+    JSON has no int/float distinction, so a whole-number value for a double
+    topic arrives as an int and ntcore rejects it as a type mismatch.
+    """
+    if (
+        type_str in _FLOAT_TYPES
+        and isinstance(value, int)
+        and not isinstance(value, bool)
+    ):
+        return float(value)
+
+    if type_str in _FLOAT_ARRAY_TYPES and isinstance(value, list):
+        return [
+            float(item)
+            if isinstance(item, int) and not isinstance(item, bool)
+            else item
+            for item in value
+        ]
+
     return value
 
 
@@ -40,7 +78,7 @@ class NTHandler:
         self.ip = None
         self.connected = False
         self._subscribers = {}
-        self._publishers = {}
+        self._struct_publishers = {}
         self._heartbeat_ts_pub = None
         self._heartbeat_stop = False
         self._heartbeat_thread = None
@@ -127,6 +165,9 @@ class NTHandler:
                 close()
         self._subscribers.clear()
 
+        # pyntcore publishers have no close(); dropping the last reference unpublishes.
+        self._struct_publishers.clear()
+
         if self.poller is not None:
             self.poller.close()
 
@@ -157,7 +198,14 @@ class NTHandler:
             schema = msg.get("schema")
             if schema is not None:
                 return self._put_struct(key, value, schema)
-            self.inst.getEntry(key).setValue(value)
+            entry = self.inst.getEntry(key)
+            value = _coerce_for_type(value, entry.getTopic().getTypeString())
+            if not entry.setValue(value):
+                self.on_log(
+                    f"Put failed for {key}: value does not match the topic's "
+                    f"type ({entry.getTopic().getTypeString() or 'unknown'})"
+                )
+                return False
             return True
         except Exception as error:  # noqa: BLE001 - one bad put must not stop the bridge
             self.on_log(f"Put failed for {key}: {error}")
@@ -178,22 +226,26 @@ class NTHandler:
         suffix = "[]" if isinstance(value, list) else ""
         data = self.registry.encode_type(f"{name}{suffix}", value)
 
-        if names:
-            for schema_name in names:
-                schema_text = self.registry.get_schema(schema_name)
-                if schema_text is None:
-                    continue
-                topic = f"{key}/.schema/{schema_name}"
-                publisher = self._publishers.get(topic)
-                if publisher is None:
-                    publisher = self.inst.getTopic(topic).genericPublish("string")
-                    self._publishers[topic] = publisher
-                publisher.setString(schema_text)
+        # Publish schemas where WPILib tools look for them: /.schema/struct:<Name>.
+        for schema_name in names:
+            schema_text = self.registry.get_schema(schema_name)
+            if schema_text is None:
+                continue
+            self.inst.addSchema(
+                f"struct:{schema_name}", "structschema", _schema_body(schema_text)
+            )
 
-        publisher = self._publishers.get(key)
-        if publisher is None or publisher.getTopic().getName() != key:
-            publisher = self.inst.getTopic(key).genericPublish(f"struct:{name}{suffix}")
-            self._publishers[key] = publisher
+        type_str = f"struct:{name}{suffix}"
+        cached = self._struct_publishers.get(key)
+        if cached is not None and cached[0] == type_str:
+            publisher = cached[1]
+        else:
+            # Release the old publisher (dropping the last reference unpublishes it)
+            # before publishing the topic again with the new type.
+            cached = None
+            self._struct_publishers.pop(key, None)
+            publisher = self.inst.getTopic(key).genericPublish(type_str)
+            self._struct_publishers[key] = (type_str, publisher)
         publisher.setRaw(data)
 
         return True
