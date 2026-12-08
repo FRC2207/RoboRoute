@@ -12,7 +12,6 @@ except Exception:  # noqa: BLE001 - import raises NoImplementationFoundException
     crossfiledialog = None
 import usb.core
 
-from classes.android_usb import ANDROID, UNKNOWN
 from classes.apk_installer import install_apk, list_adb_targets
 from classes.bridge import NTOverUSBBridge
 from classes.robot_ip import DriverStationInterop
@@ -25,23 +24,6 @@ class IPSource(Enum):
 
 
 DEFAULT_SERVER_IP = "10.22.7.2"
-
-if sys.platform == "win32":
-    from classes.winusb_installer import (
-        _handle_elevated_winusb_install,
-        _run_elevated_winusb_install,
-        list_driver_targets,
-    )
-else:
-
-    def _run_elevated_winusb_install(device_id):
-        raise RuntimeError("WinUSB driver installation is only available on Windows")
-
-    def _handle_elevated_winusb_install(request_path, result_path):
-        raise RuntimeError("WinUSB driver installation is only available on Windows")
-
-    def list_driver_targets():
-        return []
 
 
 def _resource_path(*parts):
@@ -104,20 +86,13 @@ class TKApp:
         self.usb_var = tk.StringVar()
         self.apk_var = tk.StringVar()
         self.apk_usb_var = tk.StringVar()
-        self.driver_usb_var = tk.StringVar()
         self.connected = False
         self._connecting = False
         self.usb_state = ConnectionState.DISCONNECTED
         self.nt_state = ConnectionState.DISCONNECTED
 
         self._install_thread = None
-        self._driver_install_thread = None
         self.apk_usb_combo = None
-        self.driver_usb_combo = None
-        self.driver_install_btn = None
-        self.show_all_usb_var = None
-        self.show_all_usb_check = None
-        self.driver_hint = None
         self._install_lock = threading.Lock()
 
         self.bridge = NTOverUSBBridge(
@@ -129,7 +104,6 @@ class TKApp:
 
         self._candidates = []
         self._apk_targets = []
-        self._driver_targets = []
         self._sub_info = {}
 
         self._make_ui()
@@ -137,7 +111,6 @@ class TKApp:
             self.ds.start()
         self._rescan_for_usb_devices()
         self._rescan_for_apk_targets()
-        self._rescan_for_driver_targets()
 
     def _make_ui(self):
         main = ttk.Frame(self.root, padding="8")
@@ -269,7 +242,6 @@ class TKApp:
 
         setup_tab = ttk.Frame(self.notebook, padding="8")
         self.notebook.add(setup_tab, text="Setup")
-        self.setup_tab = setup_tab
 
         apk_frame = ttk.LabelFrame(setup_tab, text="Install APK", padding="8")
         apk_frame.pack(fill=tk.X, pady=(0, 8))
@@ -324,71 +296,6 @@ class TKApp:
         )
         self.apk_install_btn.pack(anchor=tk.W, pady=(8, 0))
 
-        if sys.platform == "win32":
-            driver_frame = ttk.LabelFrame(
-                setup_tab,
-                text="Install USB Driver",
-                padding="8",
-            )
-            driver_frame.pack(fill=tk.X, pady=(0, 8))
-
-            ttk.Label(
-                driver_frame,
-                text="Replace the selected device driver with WinUSB.",
-            ).pack(anchor=tk.W)
-
-            row = ttk.Frame(driver_frame)
-            row.pack(fill=tk.X, pady=(8, 0))
-
-            ttk.Label(row, text="USB Device:", width=12).pack(side=tk.LEFT)
-
-            self.driver_usb_combo = ttk.Combobox(
-                row,
-                textvariable=self.driver_usb_var,
-                width=32,
-                state="readonly",
-            )
-            self.driver_usb_combo.pack(side=tk.LEFT)
-            self._fix_combobox_highlight(self.driver_usb_combo)
-            self.driver_usb_combo.bind(
-                "<<ComboboxSelected>>", self._sync_driver_install_button
-            )
-
-            ttk.Button(
-                row,
-                text="Refresh",
-                command=self._rescan_for_driver_targets,
-                width=8,
-            ).pack(side=tk.LEFT, padx=(6, 0))
-
-            self.driver_install_btn = ttk.Button(
-                driver_frame,
-                text="Install Driver",
-                command=self._install_winusb,
-                state=tk.DISABLED,
-            )
-            self.driver_install_btn.pack(anchor=tk.W, pady=(8, 0))
-
-            advanced = ttk.Labelframe(driver_frame, text="Advanced", padding=(6, 4))
-            advanced.pack(fill=tk.X, pady=(10, 0))
-
-            self.show_all_usb_var = tk.BooleanVar(value=False)
-            self.show_all_usb_check = ttk.Checkbutton(
-                advanced,
-                text="Show all USB devices (not just this tablet)",
-                variable=self.show_all_usb_var,
-                command=self._rescan_for_driver_targets,
-            )
-            self.show_all_usb_check.pack(anchor=tk.W)
-
-            self.driver_hint = ttk.Label(
-                advanced,
-                text="",
-                foreground="#a33",
-                wraplength=380,
-            )
-            self.driver_hint.pack(anchor=tk.W, pady=(2, 0))
-
         subs_tab = ttk.Frame(self.notebook, padding="8")
         self.notebook.add(subs_tab, text="Subscriptions")
 
@@ -419,8 +326,6 @@ class TKApp:
         sub_sb.pack(side=tk.RIGHT, fill=tk.Y)
 
         self.sub_listbox.configure(yscrollcommand=sub_sb.set)
-
-        self.notebook.bind("<<NotebookTabChanged>>", self._on_tab_changed)
 
     def _rescan_for_usb_devices(self):
         try:
@@ -465,57 +370,6 @@ class TKApp:
         self.apk_usb_var.set(kept[1] if kept else "")
         self._sync_apk_install_button()
 
-    def _visible_driver_targets(self, targets):
-        if self.show_all_usb_var is not None and self.show_all_usb_var.get():
-            return targets
-
-        return [target for target in targets if target[5] == ANDROID]
-
-    def _rescan_for_driver_targets(self):
-        if self.driver_usb_combo is None:
-            return
-
-        try:
-            targets = list_driver_targets()
-        except Exception as e:  # noqa: BLE001 - device scan must not kill the UI
-            self._log(f"USB device scan failed: {e}")
-            return
-
-        previous = self._selected_key(self._driver_targets, self.driver_usb_var.get())
-
-        self._driver_targets = targets
-
-        visible = self._visible_driver_targets(targets)
-        self.driver_usb_combo["values"] = [target[1] for target in visible]
-
-        kept = next((target for target in visible if target[0] == previous), None)
-
-        self.driver_usb_var.set(kept[1] if kept else "")
-
-        if self.driver_hint is not None:
-            if visible:
-                self.driver_hint.config(text="")
-            elif not targets:
-                self.driver_hint.config(
-                    text="No USB devices found. Try another cable or port."
-                )
-            elif any(target[5] == UNKNOWN for target in targets):
-                self.driver_hint.config(
-                    text=(
-                        "Could not identify the connected devices. Use "
-                        "'Show all USB devices' below to see every device."
-                    )
-                )
-            else:
-                self.driver_hint.config(
-                    text=(
-                        "No Android device detected. Make sure the tablet is "
-                        "plugged in and unlocked, then refresh."
-                    )
-                )
-
-        self._sync_driver_install_button()
-
     def _sync_apk_install_button(self):
         if self.apk_install_btn is None or self._install_lock.locked():
             return
@@ -528,21 +382,6 @@ class TKApp:
         self.apk_install_btn.config(
             state=tk.NORMAL if has_apk and has_device else tk.DISABLED
         )
-
-    def _sync_driver_install_button(self):
-        if self.driver_install_btn is None or self._install_lock.locked():
-            return
-
-        has_device = (
-            self._selected_key(self._driver_targets, self.driver_usb_var.get())
-            is not None
-        )
-
-        self.driver_install_btn.config(state=tk.NORMAL if has_device else tk.DISABLED)
-
-    def _on_tab_changed(self, _event=None):
-        if self.notebook.select() == str(self.setup_tab):
-            self._rescan_for_driver_targets()
 
     def _fix_combobox_highlight(self, combo: ttk.Combobox) -> None:
         # On the clam theme the readonly combobox keeps showing the chosen text as
@@ -691,88 +530,6 @@ class TKApp:
             self.apk_install_btn.config(text="Install")
 
         self._sync_apk_install_button()
-
-    def _install_winusb(self):
-        if not self._install_lock.acquire(blocking=False):
-            return
-
-        label = self.driver_usb_var.get()
-        match = next(
-            (target for target in self._driver_targets if target[1] == label),
-            None,
-        )
-
-        if match is None:
-            self._install_lock.release()
-            self.driver_usb_var.set("")
-            self._sync_driver_install_button()
-            messagebox.showwarning(
-                "Missing",
-                "Select a connected USB device and refresh the device list if needed.",
-            )
-            return
-
-        device_id, _, vid, pid, is_accessory, _is_google = match
-
-        if not messagebox.askyesno(
-            "Install WinUSB driver",
-            f"This replaces the driver on {label} with WinUSB and may require "
-            "administrator approval.\n\n"
-            f"Device: {vid:04x}:{pid:04x}"
-            + (" (accessory mode)" if is_accessory else " (not in accessory mode yet)")
-            + "\n\nOther connected devices are not affected. Continue?",
-        ):
-            self._install_lock.release()
-            return
-
-        if self.connected:
-            self._disconnect()
-
-        if self.driver_install_btn is None:
-            self._install_lock.release()
-            return
-
-        self.driver_install_btn.config(state=tk.DISABLED, text="Installing...")
-
-        self._driver_install_thread = threading.Thread(
-            target=self._install_winusb_worker,
-            args=(device_id, label),
-            daemon=True,
-        )
-        self._driver_install_thread.start()
-
-    def _install_winusb_worker(self, device_id, label):
-        try:
-            self.usb.disconnect()
-            self._log(f"Installing WinUSB on {label}")
-            status = _run_elevated_winusb_install(device_id)
-            self.root.after(0, self._rescan_for_driver_targets)
-
-        except Exception as e:  # noqa: BLE001 - worker boundary must report install failures
-            self.root.after(
-                0,
-                lambda error=e: messagebox.showwarning(
-                    None, f"USB driver installation failed: {error}"
-                ),
-            )
-
-        else:
-            message = (
-                f"{label} was already on WinUSB"
-                if status == "already-installed"
-                else f"Successfully installed WinUSB on {label}"
-            )
-            self.root.after(0, lambda: messagebox.showinfo("Success", message))
-
-        finally:
-            self._install_lock.release()
-            self.root.after(0, self._reset_driver_install_button)
-
-    def _reset_driver_install_button(self):
-        if self.driver_install_btn is not None:
-            self.driver_install_btn.config(text="Install Driver")
-
-        self._sync_driver_install_button()
 
     def _log(self, msg):
         if threading.current_thread() is not threading.main_thread():
@@ -949,10 +706,6 @@ class TKApp:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 4 and sys.argv[1] == "--install-winusb-elevated":
-        _handle_elevated_winusb_install(sys.argv[2], sys.argv[3])
-        raise SystemExit(0)
-
     root = tk.Tk()
     app = TKApp(root)
     root.mainloop()

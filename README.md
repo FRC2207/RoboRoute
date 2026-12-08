@@ -24,7 +24,7 @@ Download the latest release from https://github.com/frc2207/RoboRoute
 - Navigate to the setup tab within the app
 - Select the usb device from the dropdown for the apk
 - Browse for an apk file, use the file included in your extracted download, click install
-- Once the apk installation finishes, select the correct usb device and click install in the driver section (Windows only, linux should work out of the box)
+- On Windows, install the WinUSB driver for the tablet with [Zadig](https://zadig.akeo.ie), see the [Driver Setup docs](https://frc2207.github.io/RoboRoute/docs/installing#driver-setup-windows-only) (Linux works out of the box)
 - Navigate to the connection tab, and click connect, the robot's ip should come from driver station automatically but can be changed in the dropdown
 
 Done!

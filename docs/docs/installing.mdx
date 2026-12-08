@@ -23,10 +23,21 @@ Now on your computer,
 Done!
 
 ## Driver Setup (Windows Only)
-Navigate to the setup tab, select the usb device from the list, and click install
+On Windows, NTOverAOA needs the WinUSB driver bound to the tablet while it is in accessory mode. We recommend [Zadig](https://zadig.akeo.ie) to install it.
+Linux works out of the box and does not need this step.
+
+Install the APK first, then:
+- Download and run [Zadig](https://zadig.akeo.ie)
+- In NTOverAOA, navigate to the connection tab, select your device and click connect. This switches the tablet into accessory mode; the connection will fail until the driver is installed
+- In Zadig, open the `Options` menu and enable `List All Devices`
+- Select the device whose USB ID is `18D1` `2D00` or `18D1` `2D01` (it may show up as the tablet's name, or as an `Android Accessory` interface)
+- Make sure the driver on the right of the arrow is set to `WinUSB`, then click `Install Driver` (or `Replace Driver`)
+- Once it finishes, click connect again in NTOverAOA
+
+You only need to do this once per tablet and computer.
+
 :::danger
-Selecting the wrong usb device can result in a system driver being replaced, or another usb device becomming unuseable, both causing damage to your computer and devices.
-RoboRoute midigates these issues by filtering out non android devices from the selector
+Only install the driver on the device with USB ID `18D1` `2D00` or `18D1` `2D01`. Replacing the driver of another device, such as your keyboard, mouse or a USB hub, can make it stop working until the original driver is restored.
 :::
 
 ## Connecting

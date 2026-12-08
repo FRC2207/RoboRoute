@@ -423,8 +423,8 @@ class USBHandler:
             return (
                 message
                 + " - WinUSB driver not bound to accessory-mode "
-                + f"({accessory}). Open the Setup tab, pick this device under"
-                + " Install USB Driver, and click Install Driver."
+                + f"({accessory}). Use Zadig (https://zadig.akeo.ie) to install"
+                + " the WinUSB driver on the accessory-mode device."
             )
 
         return message
