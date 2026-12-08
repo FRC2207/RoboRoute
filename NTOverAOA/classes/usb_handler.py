@@ -1,17 +1,11 @@
 import json
 import os
-import site
 import sys
 import time
 
 import usb.backend.libusb1
 import usb.core
 import usb.util
-
-if sys.platform == "win32":
-    from libusb._platform.windows import DLL_PATH
-else:
-    DLL_PATH = None
 
 from .aoa import (
     ACCESSORY_PIDS,
@@ -21,6 +15,7 @@ from .aoa import (
     is_accessory_id,
     toggle_accessory_mode,
 )
+from .native_libusb import find_libusb_library
 
 # USB device/interface classes that an Android Accessory target would never
 # expose, used to rule out webcams, Bluetooth chips, hubs, and other noise.
@@ -80,40 +75,7 @@ class USBHandler:
         self._dll_directory_handle = None
 
     def find_libusb_dll(self):
-        if sys.platform != "win32":
-            return None
-
-        path = str(DLL_PATH)
-
-        if os.path.isfile(path):
-            return path
-
-        roots = []
-
-        bundled_root = getattr(sys, "_MEIPASS", None)
-        if bundled_root:
-            roots.append(bundled_root)
-            for architecture in ("x86_64", "x86", "arm64"):
-                roots.append(
-                    os.path.join(
-                        bundled_root,
-                        "libusb",
-                        "_platform",
-                        "windows",
-                        architecture,
-                    )
-                )
-
-        roots.append(sys.prefix)
-
-        roots += [path for path in site.getsitepackages() if os.path.isdir(path)]
-
-        for root in roots:
-            for dirpath, _dirs, files in os.walk(root):
-                if "libusb-1.0.dll" in files:
-                    return os.path.join(dirpath, "libusb-1.0.dll")
-
-        return None
+        return find_libusb_library()
 
     def init_backend(self):
         if self._backend_ready:
@@ -122,14 +84,11 @@ class USBHandler:
         dll = self.find_libusb_dll()
 
         if dll:
-            dll_dir = os.path.dirname(dll)
+            if sys.platform == "win32":
+                dll_dir = os.path.dirname(dll)
 
-            os.environ["PATH"] = dll_dir + os.pathsep + os.environ.get("PATH", "")
-
-            add_dll_directory = getattr(os, "add_dll_directory", None)
-
-            if add_dll_directory is not None:
-                self._dll_directory_handle = add_dll_directory(dll_dir)
+                os.environ["PATH"] = dll_dir + os.pathsep + os.environ.get("PATH", "")
+                self._dll_directory_handle = os.add_dll_directory(dll_dir)
 
             self._usb_backend = usb.backend.libusb1.get_backend(
                 find_library=lambda _candidate: dll
@@ -138,7 +97,7 @@ class USBHandler:
         try:
             usb.core.find(find_all=True, backend=self._usb_backend)
         except usb.core.NoBackendError:
-            raise RuntimeError("libusb DLL not found")
+            raise RuntimeError("libusb library not found")
 
         self._backend_ready = True
 

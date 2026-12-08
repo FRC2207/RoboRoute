@@ -1,6 +1,40 @@
+import ctypes
 import os
 import shlex
+import sys
 import threading
+
+from .native_libusb import find_libusb_library
+
+_libusb_lock = threading.Lock()
+_libusb_loaded = False
+
+
+def _load_libusb():
+    """Point usb1 (used by adb_shell) at the bundled libusb on macOS.
+
+    usb1 only looks in Homebrew/MacPorts locations there, so without this the
+    APK installer fails on a Mac that has no libusb installed. It must run
+    before adb_shell's USB transport is imported, because that import opens a
+    libusb context.
+    """
+    global _libusb_loaded
+
+    if sys.platform != "darwin":
+        return
+
+    with _libusb_lock:
+        if _libusb_loaded:
+            return
+
+        path = find_libusb_library()
+
+        if path:
+            import usb1
+
+            usb1.loadLibrary(ctypes.CDLL(path))
+
+        _libusb_loaded = True
 
 
 def _adb_signer():
@@ -46,6 +80,8 @@ def list_adb_targets():
     only reads descriptors and never claims the interface, so refreshing this
     list cannot lock a device out of a later install.
     """
+    _load_libusb()
+
     from adb_shell.transport.usb_transport import (
         CLASS,
         PROTOCOL,
@@ -90,6 +126,8 @@ def list_adb_targets():
 
 
 def install_apk(apk_path, serial):
+    _load_libusb()
+
     from adb_shell.adb_device import AdbDeviceUsb
 
     device = None

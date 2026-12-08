@@ -7,6 +7,17 @@ Download the latest release for your platform from https://github.com/FRC2207/Ro
 
 Extract all the files from the archive, and run the NTOverAOA application
 
+## macOS
+The macOS build is for Apple Silicon Macs (M1 or newer), and is not notarized by Apple, so macOS will block it the first time you open it:
+- Move `NTOverAOA.app` to your Applications folder (optional) and open it
+- When macOS says it can't verify the app, click `Done`
+- Open `System Settings` > `Privacy & Security`, scroll down to the message about NTOverAOA, and click `Open Anyway`
+- Confirm with your password, then click `Open`
+
+You only need to do this once. If you prefer the terminal, `xattr -dr com.apple.quarantine /path/to/NTOverAOA.app` does the same thing.
+
+No driver setup is needed on macOS. The Driver Station only runs on Windows, so set the Robot IP source to `Manual` and enter your robot's IP address, or use `Simulation`.
+
 ## Installing the Android App
 ### Turning on USB Debugging
 On your device
@@ -24,7 +35,7 @@ Done!
 
 ## Driver Setup (Windows Only)
 On Windows, NTOverAOA needs the WinUSB driver bound to the tablet while it is in accessory mode. We recommend [Zadig](https://zadig.akeo.ie) to install it.
-Linux works out of the box and does not need this step.
+Linux and macOS work out of the box and do not need this step.
 
 Install the APK first, then:
 - Download and run [Zadig](https://zadig.akeo.ie)

@@ -18,11 +18,15 @@ jobs:
   ntoveraoa-windows:
     uses: ./.github/workflows/build-NTOverAOA-windows.yml
 
+  ntoveraoa-macos:
+    uses: ./.github/workflows/build-NTOverAOA-macos.yml
+
   package:
     needs:
       - apk
       - ntoveraoa-linux
       - ntoveraoa-windows
+      - ntoveraoa-macos
     runs-on: ubuntu-22.04
 
     steps:
@@ -55,6 +59,12 @@ jobs:
         with:
           name: NTOverAOA-windows-x86_64
           path: bundles/windows
+
+      - name: Download macOS app
+        uses: actions/download-artifact@v8
+        with:
+          name: NTOverAOA-macos
+          path: bundles/macos
 
       - name: Package per-platform bundles
         run: |
@@ -103,6 +113,20 @@ jobs:
             cd bundles/linux-arm64
             tar -czf "../../packages/RoboRoute-linux-arm64.tar.gz" \
               NTOverAOA-linux-arm64.run RoboRoute.apk LICENSE LICENSE-NOTICE.txt
+          )
+
+          # The macOS zip was made with ditto on the Mac runner so NTOverAOA.app
+          # keeps its symlinks and signature; append the other files to it
+          # instead of re-archiving the app here.
+          cp bundles/macos/NTOverAOA-macos.zip \
+            packages/RoboRoute-macos.zip
+          cp "$apk" bundles/macos/RoboRoute.apk
+          cp LICENSE bundles/macos/
+          cp LICENSE-NOTICE.txt bundles/macos/
+          (
+            cd bundles/macos
+            zip -g "../../packages/RoboRoute-macos.zip" \
+              RoboRoute.apk LICENSE LICENSE-NOTICE.txt
           )
 
           ls -la packages

@@ -227,8 +227,7 @@ class TKApp:
             wrap=tk.WORD,
             font=("Consolas", 9),
         )
-        self.log_text.bind("<Control-KeyPress-c>", self._copy_selection)
-        self.log_text.bind("<Control-KeyPress-C>", self._copy_selection)
+        self._bind_copy(self.log_text)
         sb = ttk.Scrollbar(
             log_frame,
             orient=tk.VERTICAL,
@@ -315,8 +314,7 @@ class TKApp:
             activestyle="none",
         )
         self.sub_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        self.sub_listbox.bind("<Control-KeyPress-c>", self._copy_selection)
-        self.sub_listbox.bind("<Control-KeyPress-C>", self._copy_selection)
+        self._bind_copy(self.sub_listbox)
 
         sub_sb = ttk.Scrollbar(
             sub_list,
@@ -548,6 +546,12 @@ class TKApp:
         self.log_text.insert(tk.END, str(msg) + "\n")
         self.log_text.see(tk.END)
         self.log_text.configure(state=tk.DISABLED)
+
+    def _bind_copy(self, widget):
+        # macOS uses Command-C for copy; Control-C elsewhere.
+        modifier = "Command" if sys.platform == "darwin" else "Control"
+        widget.bind(f"<{modifier}-KeyPress-c>", self._copy_selection)
+        widget.bind(f"<{modifier}-KeyPress-C>", self._copy_selection)
 
     def _copy_selection(self, event=None):
         selection = None
