@@ -4,6 +4,7 @@ import com.team2207.roboroute.ui.home.NotificationLevel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.util.UUID
 
 data class ActiveNotification(
@@ -15,8 +16,8 @@ data class ActiveNotification(
 )
 
 object NotificationManager {
-    private val _current = MutableStateFlow<ActiveNotification?>(null)
-    val current: StateFlow<ActiveNotification?> = _current.asStateFlow()
+    private val _current = MutableStateFlow<List<ActiveNotification>>(emptyList())
+    val current: StateFlow<List<ActiveNotification>> = _current.asStateFlow()
 
     fun postNotification(
         title: String,
@@ -24,16 +25,18 @@ object NotificationManager {
         level: NotificationLevel,
         durationMs: Long,
     ) {
-        _current.value =
-            ActiveNotification(
-                title = title,
-                description = description,
-                level = level,
-                durationMs = durationMs,
-            )
+        val newNotification = ActiveNotification(
+            title = title,
+            description = description,
+            level = level,
+            durationMs = durationMs,
+        )
+        // Appends new notifications to the existing list
+        _current.update { currentList -> currentList + newNotification }
     }
 
-    fun dismiss() {
-        _current.value = null
+    // Pass the ID so you only dismiss the specific notification clicked
+    fun dismiss(id: String) {
+        _current.update { currentList -> currentList.filterNot { it.id == id } }
     }
 }

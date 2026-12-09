@@ -85,6 +85,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 import com.team2207.roboroute.datastore.Pose2d as ProtoPose2d
 import com.team2207.roboroute.ui.action.Action as UIAction
 
@@ -270,7 +271,7 @@ fun MainView(
 
                                         fadeJob =
                                             scope.launch {
-                                                delay(10000)
+                                                delay(10000.milliseconds)
                                                 routeAlpha.animateTo(
                                                     targetValue = 0f,
                                                     animationSpec = tween(durationMillis = 500),
@@ -460,15 +461,17 @@ fun MainView(
                 formKey = createSession,
             )
 
-            activeNotification?.let { activeNotif ->
-                NotificationView(
-                    id = activeNotif.id,
-                    title = activeNotif.title,
-                    description = activeNotif.description,
-                    level = activeNotif.level,
-                    durationMs = activeNotif.durationMs,
-                    onDismiss = { NotificationManager.dismiss() },
-                )
+            Column {
+                activeNotification.forEach { activeNotif ->
+                    NotificationView(
+                        id = activeNotif.id,
+                        title = activeNotif.title,
+                        description = activeNotif.description,
+                        level = activeNotif.level,
+                        durationMs = activeNotif.durationMs,
+                        onDismiss = { NotificationManager.dismiss(id = activeNotif.id) }
+                    )
+                }
             }
         }
     }
