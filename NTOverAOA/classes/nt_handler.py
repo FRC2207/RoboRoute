@@ -78,6 +78,7 @@ class NTHandler:
         self.ip = None
         self.connected = False
         self._subscribers = {}
+        self._all_values_sub = None
         self._struct_publishers = {}
         self._heartbeat_ts_pub = None
         self._heartbeat_stop = False
@@ -103,8 +104,16 @@ class NTHandler:
         self.inst.setServer(ip)
         self.inst.startClient4(self.client_name)
 
+        # By default ntcore drops a value equal to the previous one, so a repeated
+        # message (e.g. the same Elastic notification sent twice) would never reach
+        # the tablet. keepDuplicates forwards every value the robot sets.
+        self._all_values_sub = ntcore.MultiSubscriber(
+            self.inst,
+            [""],
+            ntcore.PubSubOptions(keepDuplicates=True, sendAll=True),
+        )
         self.poller = ntcore.NetworkTableListenerPoller(self.inst)
-        self.poller.addListener([""], ntcore.EventFlags.kValueRemote)
+        self.poller.addListener(self._all_values_sub, ntcore.EventFlags.kValueRemote)
 
         start_time = time.monotonic()
 
@@ -172,6 +181,10 @@ class NTHandler:
             self.poller.close()
 
             self.poller = None
+
+        if self._all_values_sub is not None:
+            self._all_values_sub.close()
+            self._all_values_sub = None
 
         if self.inst is not None:
             self.inst.stopClient()
