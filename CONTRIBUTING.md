@@ -24,12 +24,6 @@ We use [ktlint](https://ktlint.github.io/ktlint) to help with formatting and cod
 ### What you'll need
 - [Python](https://python.org/downloads)
 
-### Git Submodules
-NTOverAOA uses libwdi for easy driver installation on windows which needs to be built with the exe, it is setup as a git submodule to keep it up to date
-```bash
-git submodule update --init --recursive
-```
-
 ### Installing Dependencies
 
 ```bash

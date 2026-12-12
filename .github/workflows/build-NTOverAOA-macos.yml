@@ -1,0 +1,89 @@
+name: Build macOS app
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Apple Silicon (arm64) runner; the app is built for arm64 only.
+    runs-on: macos-15
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python dependencies
+        working-directory: NTOverAOA
+        run: |
+          python -m pip install --upgrade pip
+          # Pillow lets PyInstaller convert the PNG logo to an .icns app icon.
+          python -m pip install -r requirements.txt pyinstaller pillow
+
+      - name: Build app bundle
+        working-directory: NTOverAOA
+        run: |
+          python -m PyInstaller \
+            --noconfirm \
+            --clean \
+            --windowed \
+            --name NTOverAOA \
+            --icon "../assets/logo_icon.png" \
+            --osx-bundle-identifier com.team2207.ntoveraoa \
+            --collect-all ntcore \
+            --collect-all native \
+            --collect-all libusb \
+            --hidden-import pkg_about \
+            --hidden-import usb.backend.libusb1 \
+            --copy-metadata libusb \
+            --copy-metadata pkg-about \
+            --copy-metadata py-utlx \
+            --add-data "../assets/logo.png:assets" \
+            --add-data "../assets/logo_icon.png:assets" \
+            run.py
+
+      - name: Check bundled libusb
+        working-directory: NTOverAOA
+        run: |
+          set -euo pipefail
+          lib="$(find dist/NTOverAOA.app -path '*macos/arm64/libusb-1.0.dylib' -print -quit)"
+          if [ -z "$lib" ]; then
+            echo "arm64 libusb-1.0.dylib was not bundled" >&2
+            exit 1
+          fi
+          lipo -archs "$lib"
+
+      - name: Smoke test app startup
+        working-directory: NTOverAOA
+        run: |
+          ./dist/NTOverAOA.app/Contents/MacOS/NTOverAOA &
+          pid=$!
+          sleep 15
+          if ! kill -0 "$pid" 2>/dev/null; then
+            wait "$pid"
+            status=$?
+            echo "NTOverAOA exited during startup with status $status" >&2
+            exit 1
+          fi
+          kill "$pid"
+
+      - name: Archive app bundle
+        working-directory: NTOverAOA/dist
+        # ditto keeps the bundle's symlinks, permissions and code signature intact.
+        run: ditto -c -k --keepParent NTOverAOA.app NTOverAOA-macos.zip
+
+      - name: Upload app
+        uses: actions/upload-artifact@v7
+        with:
+          name: NTOverAOA-macos
+          path: NTOverAOA/dist/NTOverAOA-macos.zip
+          if-no-files-found: error

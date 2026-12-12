@@ -36,8 +36,14 @@ class NTOverUSBBridge:
         return self.usb.find_options()
 
     def start(self, ip, vidpid):
+        """Start a connection. Returns False while a previous one is still stopping.
+
+        The old worker shares this bridge's stop event and handlers, so starting
+        a new one before it has fully exited would let its cleanup tear down the
+        new connection.
+        """
         if self._thread and self._thread.is_alive():
-            return
+            return False
 
         self._stop.clear()
         self._thread = threading.Thread(
@@ -46,12 +52,16 @@ class NTOverUSBBridge:
             daemon=True,
         )
         self._thread.start()
+        return True
 
     def stop(self, wait=True):
         self._stop.set()
         if wait and self._thread and self._thread is not threading.current_thread():
             self._thread.join(timeout=2)
-        self._thread = None
+        # Keep a reference to a worker that has not exited yet, so start() can
+        # refuse to run a second one alongside it.
+        if self._thread is not None and not self._thread.is_alive():
+            self._thread = None
 
     def _run(self, ip, vidpid):
         self._state("usb", "connecting")
@@ -62,7 +72,7 @@ class NTOverUSBBridge:
         reader.start()
 
         try:
-            self.usb.connect(vidpid)
+            self.usb.connect(vidpid, stop_event=self._stop)
             self._state("usb", "connected")
             self.nt.connect(ip, timeout=10, stop_event=self._stop)
             self._state("nt", "connected")
@@ -87,7 +97,8 @@ class NTOverUSBBridge:
                     self._last_topic_send = time.monotonic()
                 time.sleep(LOOP_SLEEP)
         except TimeoutError as error:
-            self._log(f"Connection timed out: {error}")
+            if not self._stop.is_set():
+                self._log(f"Connection timed out: {error}")
         except (OSError, RuntimeError, usb.core.USBError) as error:
             if not self._stop.is_set():
                 self._log(f"Connection failed: {self.usb.error_hint(error)}")

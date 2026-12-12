@@ -1,17 +1,11 @@
 import json
 import os
-import site
 import sys
 import time
 
 import usb.backend.libusb1
 import usb.core
 import usb.util
-
-if sys.platform == "win32":
-    from libusb._platform.windows import DLL_PATH
-else:
-    DLL_PATH = None
 
 from .aoa import (
     ACCESSORY_PIDS,
@@ -21,6 +15,7 @@ from .aoa import (
     is_accessory_id,
     toggle_accessory_mode,
 )
+from .native_libusb import find_libusb_library
 
 # USB device/interface classes that an Android Accessory target would never
 # expose, used to rule out webcams, Bluetooth chips, hubs, and other noise.
@@ -29,7 +24,6 @@ NON_ANDROID_CLASSES = {
     0x02,  # Communications/CDC
     0x03,  # HID
     0x05,  # Physical
-    0x06,  # Image
     0x07,  # Printer
     0x08,  # Mass Storage
     0x09,  # Hub
@@ -77,56 +71,24 @@ class USBHandler:
         self._ep_out = None
         self._recv_buf = bytearray()
         self._usb_backend = None
+        self._backend_ready = False
         self._dll_directory_handle = None
 
     def find_libusb_dll(self):
-        if sys.platform != "win32":
-            return None
-
-        path = str(DLL_PATH)
-
-        if os.path.isfile(path):
-            return path
-
-        roots = []
-
-        bundled_root = getattr(sys, "_MEIPASS", None)
-        if bundled_root:
-            roots.append(bundled_root)
-            for architecture in ("x86_64", "x86", "arm64"):
-                roots.append(
-                    os.path.join(
-                        bundled_root,
-                        "libusb",
-                        "_platform",
-                        "windows",
-                        architecture,
-                    )
-                )
-
-        roots.append(sys.prefix)
-
-        roots += [path for path in site.getsitepackages() if os.path.isdir(path)]
-
-        for root in roots:
-            for dirpath, _dirs, files in os.walk(root):
-                if "libusb-1.0.dll" in files:
-                    return os.path.join(dirpath, "libusb-1.0.dll")
-
-        return None
+        return find_libusb_library()
 
     def init_backend(self):
+        if self._backend_ready:
+            return
+
         dll = self.find_libusb_dll()
 
         if dll:
-            dll_dir = os.path.dirname(dll)
+            if sys.platform == "win32":
+                dll_dir = os.path.dirname(dll)
 
-            os.environ["PATH"] = dll_dir + os.pathsep + os.environ.get("PATH", "")
-
-            add_dll_directory = getattr(os, "add_dll_directory", None)
-
-            if add_dll_directory is not None:
-                self._dll_directory_handle = add_dll_directory(dll_dir)
+                os.environ["PATH"] = dll_dir + os.pathsep + os.environ.get("PATH", "")
+                self._dll_directory_handle = os.add_dll_directory(dll_dir)
 
             self._usb_backend = usb.backend.libusb1.get_backend(
                 find_library=lambda _candidate: dll
@@ -135,7 +97,9 @@ class USBHandler:
         try:
             usb.core.find(find_all=True, backend=self._usb_backend)
         except usb.core.NoBackendError:
-            raise RuntimeError("libusb DLL not found")
+            raise RuntimeError("libusb library not found")
+
+        self._backend_ready = True
 
     def device_name(self, dev):
         manufacturer = ""
@@ -212,14 +176,14 @@ class USBHandler:
         except Exception:  # noqa: BLE001 - serial access is optional
             return ""
 
-    def connect(self, vidpid, max_wait=5.0):
+    def connect(self, vidpid, max_wait=5.0, stop_event=None):
         self.init_backend()
 
-        dev = find_accessory()
+        dev = find_accessory(self._usb_backend)
 
         if dev is None:
             if vidpid:
-                dev = find_device([vidpid])
+                dev = find_device([vidpid], self._usb_backend)
             else:
                 dev = None
 
@@ -238,7 +202,10 @@ class USBHandler:
                 dev = None
 
                 while time.monotonic() < deadline:
-                    dev = find_accessory()
+                    if stop_event is not None and stop_event.is_set():
+                        raise RuntimeError("Connection cancelled")
+
+                    dev = find_accessory(self._usb_backend)
 
                     if dev is not None:
                         break
@@ -286,7 +253,9 @@ class USBHandler:
         ep_out = None
 
         for endpoint in accessory_intf.endpoints():
-            if endpoint.bmAttributes != usb.util.ENDPOINT_TYPE_BULK:
+            if usb.util.endpoint_type(endpoint.bmAttributes) != (
+                usb.util.ENDPOINT_TYPE_BULK
+            ):
                 continue
 
             address = endpoint.bEndpointAddress
@@ -369,7 +338,10 @@ class USBHandler:
         raw = self.receive_line(timeout=timeout, max_read=max_read)
         if raw is None:
             return None
-        return self.parse_line(raw.decode("utf-8", "replace").strip())
+        line = raw.decode("utf-8", "replace").strip()
+        if not line:
+            return None
+        return self.parse_line(line)
 
     def receive_line(self, timeout=0.2, max_read=65536):
         idx = self._recv_buf.find(b"\n")
@@ -420,11 +392,18 @@ class USBHandler:
             accessory = ", ".join(
                 f"{ACCESSORY_VID:04x}:{pid:04x}" for pid in ACCESSORY_PIDS
             )
+            if sys.platform == "win32":
+                return (
+                    message
+                    + " - WinUSB driver not bound to accessory-mode "
+                    + f"({accessory}). Use Zadig (https://zadig.akeo.ie) to install"
+                    + " the WinUSB driver on the accessory-mode device."
+                )
             return (
                 message
-                + " - WinUSB driver not bound to accessory-mode "
-                + f"({accessory}). Open the Setup tab, pick this device under"
-                + " Install USB Driver, and click Install Driver."
+                + " - no permission to open the accessory-mode device "
+                + f"({accessory}). Add a udev rule granting your user access to"
+                + " it, or run NTOverAOA with sufficient permissions."
             )
 
         return message

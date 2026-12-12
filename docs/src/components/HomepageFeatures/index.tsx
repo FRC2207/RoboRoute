@@ -15,7 +15,7 @@ const FeatureList: FeatureItem[] = [
     Svg: require('@site/static/img/logo.svg').default,
     description: (
       <>
-        RoboRoute has easy to use setup tools, to simplify driver and app installation
+        RoboRoute has easy to use setup tools, to simplify app installation
       </>
     ),
   },

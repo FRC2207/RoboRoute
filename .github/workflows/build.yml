@@ -18,11 +18,15 @@ jobs:
   ntoveraoa-windows:
     uses: ./.github/workflows/build-NTOverAOA-windows.yml
 
+  ntoveraoa-macos:
+    uses: ./.github/workflows/build-NTOverAOA-macos.yml
+
   package:
     needs:
       - apk
       - ntoveraoa-linux
       - ntoveraoa-windows
+      - ntoveraoa-macos
     runs-on: ubuntu-22.04
 
     steps:
@@ -31,7 +35,6 @@ jobs:
         with:
           sparse-checkout: |
             LICENSE
-            LIBWDI-LICENSE
 
       - name: Download APK
         uses: actions/download-artifact@v8
@@ -57,6 +60,12 @@ jobs:
           name: NTOverAOA-windows-x86_64
           path: bundles/windows
 
+      - name: Download macOS app
+        uses: actions/download-artifact@v8
+        with:
+          name: NTOverAOA-macos
+          path: bundles/macos
+
       - name: Package per-platform bundles
         run: |
           set -euo pipefail
@@ -75,41 +84,49 @@ jobs:
 
           The RoboRoute APK is licensed under the MIT License (see LICENSE).
           NTOverAOA is licensed under the MIT License (see LICENSE).
-
-          NTOverAOA uses libwdi (https://github.com/pbatard/libwdi) for windows device driver configuration, which is
-          licensed under the GNU Lesser General Public License v3.0 (see LIBWDI-LICENSE).
           EOF
 
           mkdir -p packages
 
           cp "$apk" bundles/windows/RoboRoute.apk
           cp LICENSE bundles/windows/
-          cp LIBWDI-LICENSE bundles/windows/
           cp LICENSE-NOTICE.txt bundles/windows/
           (
             cd bundles/windows
             zip -r "../../packages/RoboRoute-windows-x86_64.zip" \
-              NTOverAOA.exe RoboRoute.apk LICENSE LIBWDI-LICENSE LICENSE-NOTICE.txt
+              NTOverAOA.exe RoboRoute.apk LICENSE LICENSE-NOTICE.txt
           )
 
           cp "$apk" bundles/linux-x86_64/RoboRoute.apk
           cp LICENSE bundles/linux-x86_64/
-          cp LIBWDI-LICENSE bundles/linux-x86_64/
           cp LICENSE-NOTICE.txt bundles/linux-x86_64/
           (
             cd bundles/linux-x86_64
             tar -czf "../../packages/RoboRoute-linux-x86_64.tar.gz" \
-              NTOverAOA-linux-x86_64.run RoboRoute.apk LICENSE LIBWDI-LICENSE LICENSE-NOTICE.txt
+              NTOverAOA-linux-x86_64.run RoboRoute.apk LICENSE LICENSE-NOTICE.txt
           )
 
           cp "$apk" bundles/linux-arm64/RoboRoute.apk
           cp LICENSE bundles/linux-arm64/
-          cp LIBWDI-LICENSE bundles/linux-arm64/
           cp LICENSE-NOTICE.txt bundles/linux-arm64/
           (
             cd bundles/linux-arm64
             tar -czf "../../packages/RoboRoute-linux-arm64.tar.gz" \
-              NTOverAOA-linux-arm64.run RoboRoute.apk LICENSE LIBWDI-LICENSE LICENSE-NOTICE.txt
+              NTOverAOA-linux-arm64.run RoboRoute.apk LICENSE LICENSE-NOTICE.txt
+          )
+
+          # The macOS zip was made with ditto on the Mac runner so NTOverAOA.app
+          # keeps its symlinks and signature; append the other files to it
+          # instead of re-archiving the app here.
+          cp bundles/macos/NTOverAOA-macos.zip \
+            packages/RoboRoute-macos.zip
+          cp "$apk" bundles/macos/RoboRoute.apk
+          cp LICENSE bundles/macos/
+          cp LICENSE-NOTICE.txt bundles/macos/
+          (
+            cd bundles/macos
+            zip -g "../../packages/RoboRoute-macos.zip" \
+              RoboRoute.apk LICENSE LICENSE-NOTICE.txt
           )
 
           ls -la packages

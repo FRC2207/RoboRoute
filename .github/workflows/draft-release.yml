@@ -42,6 +42,8 @@ jobs:
             "release-assets/RoboRoute-linux-x86_64-${RELEASE_TAG}.tar.gz"
           mv release-assets/RoboRoute-linux-arm64.tar.gz \
             "release-assets/RoboRoute-linux-arm64-${RELEASE_TAG}.tar.gz"
+          mv release-assets/RoboRoute-macos.zip \
+            "release-assets/RoboRoute-macos-${RELEASE_TAG}.zip"
 
       - name: Create draft GitHub release
         uses: softprops/action-gh-release@v3
@@ -54,4 +56,6 @@ jobs:
           body: |
 
             If the bundled executable is not marked as executable on Linux, run `chmod +x NTOverAOA-*` before launching it.
+
+            macOS builds are for Apple Silicon and are not notarized. If macOS refuses to open NTOverAOA, see the [installing docs](https://frc2207.github.io/RoboRoute/docs/installing#macos).
           files: release-assets/*
