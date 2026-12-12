@@ -49,7 +49,6 @@ jobs:
             --collect-all ntcore \
             --collect-all native \
             --hidden-import usb.backend.libusb1 \
-            --exclude-module classes.winusb_installer \
             --add-data "../assets/logo.png:assets" \
             --add-data "../assets/logo_icon.png:assets" \
             run.py
@@ -112,7 +111,6 @@ jobs:
             --collect-all ntcore \
             --collect-all native \
             --hidden-import usb.backend.libusb1 \
-            --exclude-module classes.winusb_installer \
             --add-data "../assets/logo.png:assets" \
             --add-data "../assets/logo_icon.png:assets" \
             run.py

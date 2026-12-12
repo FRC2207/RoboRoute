@@ -7,6 +7,17 @@ Download the latest release for your platform from https://github.com/FRC2207/Ro
 
 Extract all the files from the archive, and run the NTOverAOA application
 
+## macOS
+The macOS build is for Apple Silicon Macs (M1 or newer), and is not notarized by Apple, so macOS will block it the first time you open it:
+- Move `NTOverAOA.app` to your Applications folder (optional) and open it
+- When macOS says it can't verify the app, click `Done`
+- Open `System Settings` > `Privacy & Security`, scroll down to the message about NTOverAOA, and click `Open Anyway`
+- Confirm with your password, then click `Open`
+
+You only need to do this once. If you prefer the terminal, `xattr -dr com.apple.quarantine /path/to/NTOverAOA.app` does the same thing.
+
+No driver setup is needed on macOS. The Driver Station only runs on Windows, so set the Robot IP source to `Manual` and enter your robot's IP address, or use `Simulation`.
+
 ## Installing the Android App
 ### Turning on USB Debugging
 On your device
@@ -23,10 +34,21 @@ Now on your computer,
 Done!
 
 ## Driver Setup (Windows Only)
-Navigate to the setup tab, select the usb device from the list, and click install
+On Windows, NTOverAOA needs the WinUSB driver bound to the tablet while it is in accessory mode. We recommend [Zadig](https://zadig.akeo.ie) to install it.
+Linux and macOS work out of the box and do not need this step.
+
+Install the APK first, then:
+- Download and run [Zadig](https://zadig.akeo.ie)
+- In NTOverAOA, navigate to the connection tab, select your device and click connect. This switches the tablet into accessory mode; the connection will fail until the driver is installed
+- In Zadig, open the `Options` menu and enable `List All Devices`
+- Select the device whose USB ID is `18D1` `2D00` or `18D1` `2D01` (it may show up as the tablet's name, or as an `Android Accessory` interface)
+- Make sure the driver on the right of the arrow is set to `WinUSB`, then click `Install Driver` (or `Replace Driver`)
+- Once it finishes, click connect again in NTOverAOA
+
+You only need to do this once per tablet and computer.
+
 :::danger
-Selecting the wrong usb device can result in a system driver being replaced, or another usb device becomming unuseable, both causing damage to your computer and devices.
-RoboRoute midigates these issues by filtering out non android devices from the selector
+Only install the driver on the device with USB ID `18D1` `2D00` or `18D1` `2D01`. Replacing the driver of another device, such as your keyboard, mouse or a USB hub, can make it stop working until the original driver is restored.
 :::
 
 ## Connecting

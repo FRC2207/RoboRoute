@@ -285,6 +285,8 @@ class SchemaRegistry:
         if type_str.endswith("[]"):
             base = type_str[:-2]
             if self._resolve(base) is not None:
+                if not buf:
+                    return []
                 _, elem_size = self.decode_struct(base, buf, 0)
                 if elem_size <= 0:
                     return []

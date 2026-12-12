@@ -14,8 +14,6 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7
-        with:
-          submodules: recursive   
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -28,81 +26,6 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pyinstaller
-
-      - name: Set up MSBuild
-        uses: microsoft/setup-msbuild@v3
-
-      - name: Build libwdi
-        shell: pwsh
-        working-directory: NTOverAOA
-        run: |
-          $wdkInstaller = Join-Path $env:RUNNER_TEMP "wdfcoinstaller.msi"
-          $wdkExtract = Join-Path $env:RUNNER_TEMP "wdk"
-          Invoke-WebRequest `
-            -Uri "https://go.microsoft.com/fwlink/p/?LinkID=253170" `
-            -OutFile $wdkInstaller
-
-          $extract = Start-Process msiexec.exe `
-            -ArgumentList @('/a', $wdkInstaller, '/qn', "TARGETDIR=$wdkExtract") `
-            -Wait `
-            -PassThru
-
-          if ($extract.ExitCode -ne 0) {
-            throw "WDK redistributable extraction failed with exit code $($extract.ExitCode)"
-          }
-
-          $wdf = Get-ChildItem `
-            -Path $wdkExtract `
-            -Filter WdfCoInstaller01011.dll `
-            -File `
-            -Recurse `
-            -ErrorAction SilentlyContinue |
-            Select-Object -First 1
-
-          if (-not $wdf) {
-            throw "WdfCoInstaller01011.dll was not found in the installed Windows Kits"
-          }
-
-          $wdkRoot = Split-Path (Split-Path (Split-Path (Split-Path $wdf.FullName -Parent) -Parent) -Parent) -Parent
-          $buildMacros = 'WDK_DIR="' + $wdkRoot.Replace('\', '/') + '"'
-          $libwdiRoot = (Resolve-Path "third_party/libwdi").Path
-          $solutionDir = "$libwdiRoot\"
-
-          $configPath = Join-Path $libwdiRoot "msvc\config.h"
-          $config = Get-Content $configPath -Raw
-          $config = $config -replace '(?ms)^#ifndef LIBUSB0_DIR.*?^#endif\s*', ''
-          $config = $config -replace '(?ms)^#ifndef LIBUSBK_DIR.*?^#endif\s*', ''
-          Set-Content $configPath $config -NoNewline
-
-          msbuild third_party/libwdi/libwdi/.msvc/embedder.vcxproj /m `
-            /p:Configuration=Release /p:Platform=Win32 `
-            /p:SolutionDir="$solutionDir" /p:BuildMacros="$buildMacros"
-          msbuild third_party/libwdi/libwdi/.msvc/installer_x86.vcxproj /m `
-            /p:Configuration=Release /p:Platform=Win32 `
-            /p:SolutionDir="$solutionDir" /p:BuildMacros="$buildMacros"
-          msbuild third_party/libwdi/libwdi/.msvc/installer_x64.vcxproj /m `
-            /p:Configuration=Release /p:Platform=x64 `
-            /p:SolutionDir="$solutionDir" /p:BuildMacros="$buildMacros"
-          msbuild third_party/libwdi/libwdi/.msvc/installer_arm64.vcxproj /m `
-            /p:Configuration=Release /p:Platform=ARM64 `
-            /p:SolutionDir="$solutionDir" /p:BuildMacros="$buildMacros"
-
-          Push-Location "$libwdiRoot\libwdi"
-          & .\embedder.exe embedded.h
-          if ($LASTEXITCODE -ne 0) {
-            throw "libwdi embedder failed with exit code $LASTEXITCODE"
-          }
-          Pop-Location
-
-          $dllProjectPath = Join-Path $libwdiRoot "libwdi\.msvc\libwdi_dll.vcxproj"
-          $dllProject = Get-Content $dllProjectPath -Raw
-          $dllProject = $dllProject -replace '(?s)\s*<ItemGroup>\s*<ProjectReference\b.*?</ItemGroup>', ''
-          Set-Content $dllProjectPath $dllProject -NoNewline
-
-          msbuild third_party/libwdi/libwdi/.msvc/libwdi_dll.vcxproj /m `
-            /p:Configuration=Release /p:Platform=x64 `
-            /p:SolutionDir="$solutionDir" /p:BuildMacros="$buildMacros" `
-            /p:BuildProjectReferences=false /p:PreBuildEventUseInBuild=false
 
       - name: Build one-file executable
         shell: pwsh
@@ -125,7 +48,6 @@ jobs:
             --copy-metadata pkg-about `
             --copy-metadata py-utlx `
             --add-binary "${libusbDll};libusb/_platform/windows/x86_64" `
-            --add-binary "third_party/libwdi/x64/Release/dll/libwdi.dll;libwdi" `
             --add-data "../assets/logo.png;assets" `
             --add-data "../assets/logo_icon.png;assets" `
             --add-data "../assets/logo.ico;assets" `
