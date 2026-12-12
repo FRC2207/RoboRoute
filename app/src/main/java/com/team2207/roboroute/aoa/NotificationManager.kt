@@ -32,7 +32,7 @@ object NotificationManager {
             durationMs = durationMs,
         )
         // Appends new notifications to the existing list
-        _current.update { currentList -> currentList + newNotification }
+        _current.update { currentList -> listOf(newNotification) + currentList }
     }
 
     // Pass the ID so you only dismiss the specific notification clicked

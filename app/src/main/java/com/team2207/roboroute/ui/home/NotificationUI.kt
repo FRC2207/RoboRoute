@@ -70,75 +70,69 @@ fun NotificationView(
         }
         onDismiss()
     }
-
     Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.BottomStart,
+        modifier =
+            Modifier
+                .padding(12.dp)
+                .width(235.dp)
+                .background(Color.Gray),
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .padding(12.dp)
-                    .width(235.dp)
-                    .background(Color.Gray),
+        Column(
+            modifier = Modifier.padding(6.dp),
         ) {
-            Column(
-                modifier = Modifier.padding(6.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val iconVector =
-                        when (level) {
-                            NotificationLevel.INFO -> Icons.Default.Info
-                            NotificationLevel.WARNING -> Icons.Default.Warning
-                            NotificationLevel.ERROR -> Icons.Default.Error
-                        }
-                    val iconTint =
-                        when (level) {
-                            NotificationLevel.INFO -> Color.White
-                            NotificationLevel.WARNING -> Color.Yellow
-                            NotificationLevel.ERROR -> Color.Red
-                        }
-
-                    Icon(
-                        imageVector = iconVector,
-                        contentDescription = level.name,
-                        tint = iconTint,
-                        modifier = Modifier.padding(end = 6.dp),
-                    )
-
-                    Column {
-                        Text(title, color = returnSecondaryColor())
-                        Text(description, color = returnSecondaryColor())
+                val iconVector =
+                    when (level) {
+                        NotificationLevel.INFO -> Icons.Default.Info
+                        NotificationLevel.WARNING -> Icons.Default.Warning
+                        NotificationLevel.ERROR -> Icons.Default.Error
                     }
+                val iconTint =
+                    when (level) {
+                        NotificationLevel.INFO -> Color.White
+                        NotificationLevel.WARNING -> Color.Yellow
+                        NotificationLevel.ERROR -> Color.Red
+                    }
+
+                Icon(
+                    imageVector = iconVector,
+                    contentDescription = level.name,
+                    tint = iconTint,
+                    modifier = Modifier.padding(end = 6.dp),
+                )
+
+                Column {
+                    Text(title, color = returnSecondaryColor())
+                    Text(description, color = returnSecondaryColor())
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            val progress =
+                if (durationMs > 0) {
+                    (remainingMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                } else {
+                    0f
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                val progress =
-                    if (durationMs > 0) {
-                        (remainingMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-                    } else {
-                        0f
-                    }
-
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(Color.DarkGray),
+            ) {
                 Box(
                     modifier =
                         Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .background(Color.DarkGray),
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth(progress)
-                                .fillMaxHeight()
-                                .background(returnPrimaryColor()),
-                    )
-                }
+                            .fillMaxWidth(progress)
+                            .fillMaxHeight()
+                            .background(returnPrimaryColor()),
+                )
             }
         }
     }
