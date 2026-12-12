@@ -65,9 +65,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.team2207.roboroute.R
+import com.team2207.roboroute.aoa.NotificationManager
 import com.team2207.roboroute.datastore.ActionType
 import com.team2207.roboroute.datastore.CustomButton
 import com.team2207.roboroute.ui.action.FIELD_HEIGHT_METERS
@@ -84,6 +87,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 import com.team2207.roboroute.datastore.Pose2d as ProtoPose2d
 import com.team2207.roboroute.ui.action.Action as UIAction
 
@@ -95,6 +99,7 @@ fun MainView(
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel(),
 ) {
+    val activeNotifications by NotificationManager.current.collectAsState()
     var activeDrawingPoints by remember { mutableStateOf(listOf<Offset>()) }
     val scope = rememberCoroutineScope()
     val routeAlpha = remember { Animatable(1f) }
@@ -121,8 +126,8 @@ fun MainView(
     var showCreateSheet by remember { mutableStateOf(false) }
     // Bumped on every fresh open so a new edit/create session starts with a blank form
     // while the same session still restores typed text after a trip to the pose selector.
-    var editSession by rememberSaveable { mutableStateOf(0) }
-    var createSession by rememberSaveable { mutableStateOf(0) }
+    var editSession by rememberSaveable { mutableIntStateOf(0) }
+    var createSession by rememberSaveable { mutableIntStateOf(0) }
 
     val editingAction: UIAction? =
         editingActionId?.let { id ->
@@ -268,7 +273,7 @@ fun MainView(
 
                                         fadeJob =
                                             scope.launch {
-                                                delay(10000)
+                                                delay(10000.milliseconds)
                                                 routeAlpha.animateTo(
                                                     targetValue = 0f,
                                                     animationSpec = tween(durationMillis = 500),
@@ -337,7 +342,7 @@ fun MainView(
                 }
 
                 layout.buttonsList.forEach { button ->
-                    androidx.compose.runtime.key(button.id) {
+                    key(button.id) {
                         CircularButton(
                             button = button,
                             isEditing = isEditing,
@@ -457,6 +462,29 @@ fun MainView(
                 initialAction = null,
                 formKey = createSession,
             )
+
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.BottomStart,
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    activeNotifications.forEach { activeNotif ->
+                        key(activeNotif.id) {
+                            NotificationView(
+                                id = activeNotif.id,
+                                title = activeNotif.title,
+                                description = activeNotif.description,
+                                level = activeNotif.level,
+                                durationMs = activeNotif.durationMs,
+                                onDismiss = { NotificationManager.dismiss(activeNotif.id) },
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -510,9 +538,9 @@ fun CircularButton(
     val toDisplay = { v: Float -> if (flipped) 1f - v else v }
     val toRaw = { v: Float -> if (flipped) 1f - v else v }
 
-    var localX by remember { mutableStateOf(toDisplay(button.x)) }
-    var localY by remember { mutableStateOf(toDisplay(button.y)) }
-    var localRadius by remember { mutableStateOf(button.radius) }
+    var localX by remember { androidx.compose.runtime.mutableFloatStateOf(toDisplay(button.x)) }
+    var localY by remember { androidx.compose.runtime.mutableFloatStateOf(toDisplay(button.y)) }
+    var localRadius by remember { androidx.compose.runtime.mutableFloatStateOf(button.radius) }
     var isInteracting by remember { mutableStateOf(false) }
 
     // Not keyed on isInteracting: on release the last commit flowing back already matches
