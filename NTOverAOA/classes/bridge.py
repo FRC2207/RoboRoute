@@ -5,6 +5,7 @@ import time
 
 import usb.core
 
+from . import macos_activity
 from .nt_handler import NTHandler
 from .subscriptions import SubscriptionState
 from .usb_handler import USBHandler
@@ -71,6 +72,10 @@ class NTOverUSBBridge:
         reader = threading.Thread(target=self._usb_reader, daemon=True)
         reader.start()
 
+        # Without this, macOS App Nap / timer coalescing throttles the loop below
+        # whenever the window is not frontmost, delaying data to the tablet.
+        activity = macos_activity.begin()
+
         try:
             self.usb.connect(vidpid, stop_event=self._stop)
             self._state("usb", "connected")
@@ -109,6 +114,7 @@ class NTOverUSBBridge:
             self._stop.set()
             reader.join(timeout=1)
             self._disconnect()
+            macos_activity.end(activity)
 
     def _usb_reader(self):
         while not self._stop.is_set():
