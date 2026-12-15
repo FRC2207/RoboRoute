@@ -25,12 +25,13 @@ object NotificationManager {
         level: NotificationLevel,
         durationMs: Long,
     ) {
-        val newNotification = ActiveNotification(
-            title = title,
-            description = description,
-            level = level,
-            durationMs = durationMs,
-        )
+        val newNotification =
+            ActiveNotification(
+                title = title,
+                description = description,
+                level = level,
+                durationMs = durationMs,
+            )
         // Appends new notifications to the existing list
         _current.update { currentList -> listOf(newNotification) + currentList }
     }
