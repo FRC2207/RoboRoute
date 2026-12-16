@@ -79,7 +79,18 @@ fun PoseSelectorMainView(
     initialR: Double = 0.0, // RADIANS
     robotWidthMeter: Double = 0.6,
     robotLengthMeter: Double = 0.6,
+    fieldWidthMeterParam: Double = 0.0,
+    fieldHeightMeterParam: Double = 0.0,
+    isCenterOriginParam: Boolean = false,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val gameFieldRepository = remember { com.team2207.roboroute.datastore.GameFieldRepository(context) }
+    val gameField by gameFieldRepository.gameFieldFlow.collectAsState(initial = com.team2207.roboroute.datastore.GameFieldSerializer.defaultValue)
+
+    val fieldWidthMeters = if (fieldWidthMeterParam > 0) fieldWidthMeterParam else if (gameField.width > 0) gameField.width else FIELD_WIDTH_METERS
+    val fieldHeightMeters = if (fieldHeightMeterParam > 0) fieldHeightMeterParam else if (gameField.height > 0) gameField.height else FIELD_HEIGHT_METERS
+    val isCenterOrigin = isCenterOriginParam || gameField.isCenterOrigin
+
     var robotOffset by remember { mutableStateOf(Offset.Zero) }
     var robotRotation by remember { mutableStateOf(initialR.toFloat()) }
     var isInitialized by remember { mutableStateOf(false) }
@@ -112,20 +123,27 @@ fun PoseSelectorMainView(
             val fitHeightPx = imgHeight * scale * density.density
 
             // Pixels per meter, separate per axis so each maps onto the drawn image exactly.
-            val pxPerMeterX = fitHeightPx / FIELD_WIDTH_METERS // X (long) -> vertical pixels
-            val pxPerMeterY = fitWidthPx / FIELD_HEIGHT_METERS // Y (short) -> horizontal pixels
+            val pxPerMeterX = fitHeightPx / fieldWidthMeters // X (long) -> vertical pixels
+            val pxPerMeterY = fitWidthPx / fieldHeightMeters // Y (short) -> horizontal pixels
 
             if (!isInitialized) {
-                // Pose coordinate maps to the robot's CENTRE. robotOffset is the offset of the
-                // handle box centre from the field box centre; the field origin (bottom-right of
-                // the portrait image) maps via the standard FRC "blue wall" convention.
-                val xPx = -(initialX / FIELD_WIDTH_METERS * fitHeightPx)
-                val yPx = -(initialY / FIELD_HEIGHT_METERS * fitWidthPx)
-                robotOffset = Offset((fitWidthPx / 2f + yPx).toFloat(), (fitHeightPx / 2f + xPx).toFloat())
+                // Pose coordinate maps to the robot's CENTRE.
+                if (isCenterOrigin) {
+                    val xPx = -(initialX / fieldWidthMeters * fitHeightPx)
+                    val yPx = -(initialY / fieldHeightMeters * fitWidthPx)
+                    robotOffset = Offset(yPx.toFloat(), xPx.toFloat())
+                } else {
+                    val xPx = -(initialX / fieldWidthMeters * fitHeightPx)
+                    val yPx = -(initialY / fieldHeightMeters * fitWidthPx)
+                    robotOffset = Offset((fitWidthPx / 2f + yPx).toFloat(), (fitHeightPx / 2f + xPx).toFloat())
+                }
                 isInitialized = true
             }
 
-            FullScreenImage(modifier = Modifier.fillMaxSize())
+            FullScreenImage(
+                modifier = Modifier.fillMaxSize(),
+                imageResId = com.team2207.roboroute.ui.components.getFieldImageResId(context, gameField.game),
+            )
 
             IconButton(
                 onClick = {
@@ -151,8 +169,18 @@ fun PoseSelectorMainView(
                 onClick = {
                     if (!isNavigating) {
                         isNavigating = true
-                        val confirmX = ((fitHeightPx / 2f - robotOffset.y) / fitHeightPx) * FIELD_WIDTH_METERS
-                        val confirmY = ((fitWidthPx / 2f - robotOffset.x) / fitWidthPx) * FIELD_HEIGHT_METERS
+                        val confirmX =
+                            if (isCenterOrigin) {
+                                (-robotOffset.y / fitHeightPx) * fieldWidthMeters
+                            } else {
+                                ((fitHeightPx / 2f - robotOffset.y) / fitHeightPx) * fieldWidthMeters
+                            }
+                        val confirmY =
+                            if (isCenterOrigin) {
+                                (-robotOffset.x / fitWidthPx) * fieldHeightMeters
+                            } else {
+                                ((fitWidthPx / 2f - robotOffset.x) / fitWidthPx) * fieldHeightMeters
+                            }
                         onConfirm(confirmX, confirmY, robotRotation.toDouble())
                         onBack()
                     }
@@ -211,8 +239,18 @@ fun PoseSelectorMainView(
                         .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
                         .padding(12.dp),
             ) {
-                val frcX = ((fitHeightPx / 2f - robotOffset.y) / fitHeightPx) * FIELD_WIDTH_METERS
-                val frcY = ((fitWidthPx / 2f - robotOffset.x) / fitWidthPx) * FIELD_HEIGHT_METERS
+                val frcX =
+                    if (isCenterOrigin) {
+                        (-robotOffset.y / fitHeightPx) * fieldWidthMeters
+                    } else {
+                        ((fitHeightPx / 2f - robotOffset.y) / fitHeightPx) * fieldWidthMeters
+                    }
+                val frcY =
+                    if (isCenterOrigin) {
+                        (-robotOffset.x / fitWidthPx) * fieldHeightMeters
+                    } else {
+                        ((fitWidthPx / 2f - robotOffset.x) / fitWidthPx) * fieldHeightMeters
+                    }
 
                 Text(text = "X: ${"%.2f".format(frcX)}m", color = Color.Red, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(text = "Y: ${"%.2f".format(frcY)}m", color = Color.Green, fontSize = 16.sp, fontWeight = FontWeight.Bold)
