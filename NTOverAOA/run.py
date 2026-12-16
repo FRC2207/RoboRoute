@@ -1,4 +1,5 @@
 import os
+import queue
 import sys
 import threading
 import time
@@ -24,6 +25,11 @@ class IPSource(Enum):
 
 
 DEFAULT_SERVER_IP = "10.22.7.2"
+
+# How often the Tk thread drains work posted by background threads, and the
+# minimum gap between redraws of the subscription list.
+UI_POLL_MS = 30
+SUBS_REDRAW_MS = 200
 
 
 def _resource_path(*parts):
@@ -106,7 +112,17 @@ class TKApp:
         self._apk_targets = []
         self._sub_info = {}
 
+        # Background threads never call into Tk directly: with threaded Tcl every such
+        # call blocks the caller until the Tk thread services it, which made the bridge
+        # wait on GUI redraws (very noticeable with the slower Aqua Tk on macOS).
+        # Work is queued here instead and drained by _pump_ui on the Tk thread.
+        self._ui_queue = queue.SimpleQueue()
+        self._subs_dirty = False
+        self._subs_last_redraw = 0.0
+        self._closing = False
+
         self._make_ui()
+        self.root.after(UI_POLL_MS, self._pump_ui)
         if sys.platform == "win32":
             self.ds.start()
         self._rescan_for_usb_devices()
@@ -528,15 +544,38 @@ class TKApp:
         self._sync_apk_install_button()
 
     def _post(self, func, *args):
-        """Run func on the Tk thread; drop it if the window is already gone."""
+        """Run func on the Tk thread. Safe (and non-blocking) from any thread."""
+        self._ui_queue.put((func, args))
+
+    def _pump_ui(self):
+        if self._closing:
+            return
+
+        while True:
+            try:
+                func, args = self._ui_queue.get_nowait()
+            except queue.Empty:
+                break
+            try:
+                func(*args)
+            except tk.TclError:
+                pass
+
+        if self._subs_dirty:
+            now = time.monotonic()
+            if (now - self._subs_last_redraw) * 1000 >= SUBS_REDRAW_MS:
+                self._subs_dirty = False
+                self._subs_last_redraw = now
+                self._rebuild_subs_tree()
+
         try:
-            self.root.after(0, func, *args)
-        except (RuntimeError, tk.TclError):
+            self.root.after(UI_POLL_MS, self._pump_ui)
+        except tk.TclError:
             pass
 
     def _log(self, msg):
         if threading.current_thread() is not threading.main_thread():
-            self._post(self._log, msg)
+            self._post(self._append_log, msg)
             return
 
         self._append_log(msg)
@@ -632,7 +671,8 @@ class TKApp:
         else:
             self._sub_info[key] = info
 
-        self._rebuild_subs_tree()
+        # Values can change many times a second; redraw at most every SUBS_REDRAW_MS.
+        self._subs_dirty = True
 
     def _rebuild_subs_tree(self):
         first_visible = self.sub_listbox.nearest(0)
@@ -715,6 +755,7 @@ class TKApp:
         self._set_connection_state("nt", ConnectionState.DISCONNECTED)
 
     def _on_close(self):
+        self._closing = True
         self.ds.stop()
         self.bridge.stop()
         self.root.destroy()

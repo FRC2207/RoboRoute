@@ -1,6 +1,11 @@
 package com.team2207.roboroute.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,10 +83,11 @@ fun NotificationView(
         if (durationMs > 0) {
             progress.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(
-                    durationMillis = durationMs.toInt(),
-                    easing = LinearEasing
-                )
+                animationSpec =
+                    tween(
+                        durationMillis = durationMs.toInt(),
+                        easing = LinearEasing,
+                    ),
             )
         }
 
@@ -93,14 +99,16 @@ fun NotificationView(
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = slideInHorizontally(
-            initialOffsetX = { fullWidth -> -fullWidth },
-            animationSpec = tween(durationMillis = 300)
-        ),
-        exit = slideOutHorizontally(
-            targetOffsetX = { fullWidth -> -fullWidth },
-            animationSpec = tween(durationMillis = 300)
-        )
+        enter =
+            slideInHorizontally(
+                initialOffsetX = { fullWidth -> -fullWidth },
+                animationSpec = tween(durationMillis = 300),
+            ),
+        exit =
+            slideOutHorizontally(
+                targetOffsetX = { fullWidth -> -fullWidth },
+                animationSpec = tween(durationMillis = 300),
+            ),
     ) {
         Box(
             modifier =
