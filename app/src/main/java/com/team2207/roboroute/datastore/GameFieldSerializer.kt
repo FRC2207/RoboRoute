@@ -8,7 +8,8 @@ import java.io.OutputStream
 
 object GameFieldSerializer : Serializer<GameField> {
     override val defaultValue: GameField =
-        GameField.newBuilder()
+        GameField
+            .newBuilder()
             .setGame("2026")
             .setWidth(16.54175)
             .setHeight(8.0137)
@@ -23,7 +24,10 @@ object GameFieldSerializer : Serializer<GameField> {
         }
     }
 
-    override suspend fun writeTo(t: GameField, output: OutputStream) {
+    override suspend fun writeTo(
+        t: GameField,
+        output: OutputStream,
+    ) {
         t.writeTo(output)
     }
 }

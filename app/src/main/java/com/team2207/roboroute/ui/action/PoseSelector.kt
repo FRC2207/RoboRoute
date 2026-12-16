@@ -84,11 +84,35 @@ fun PoseSelectorMainView(
     isCenterOriginParam: Boolean = false,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val gameFieldRepository = remember { com.team2207.roboroute.datastore.GameFieldRepository(context) }
-    val gameField by gameFieldRepository.gameFieldFlow.collectAsState(initial = com.team2207.roboroute.datastore.GameFieldSerializer.defaultValue)
+    val gameFieldRepository =
+        remember {
+            com.team2207.roboroute.datastore
+                .GameFieldRepository(context)
+        }
+    val gameField by gameFieldRepository.gameFieldFlow.collectAsState(
+        initial = com.team2207.roboroute.datastore.GameFieldSerializer.defaultValue,
+    )
 
-    val fieldWidthMeters = if (fieldWidthMeterParam > 0) fieldWidthMeterParam else if (gameField.width > 0) gameField.width else FIELD_WIDTH_METERS
-    val fieldHeightMeters = if (fieldHeightMeterParam > 0) fieldHeightMeterParam else if (gameField.height > 0) gameField.height else FIELD_HEIGHT_METERS
+    val fieldWidthMeters =
+        if (fieldWidthMeterParam >
+            0
+        ) {
+            fieldWidthMeterParam
+        } else if (gameField.width > 0) {
+            gameField.width
+        } else {
+            FIELD_WIDTH_METERS
+        }
+    val fieldHeightMeters =
+        if (fieldHeightMeterParam >
+            0
+        ) {
+            fieldHeightMeterParam
+        } else if (gameField.height > 0) {
+            gameField.height
+        } else {
+            FIELD_HEIGHT_METERS
+        }
     val isCenterOrigin = isCenterOriginParam || gameField.isCenterOrigin
 
     var robotOffset by remember { mutableStateOf(Offset.Zero) }
@@ -142,7 +166,9 @@ fun PoseSelectorMainView(
 
             FullScreenImage(
                 modifier = Modifier.fillMaxSize(),
-                imageResId = com.team2207.roboroute.ui.components.getFieldImageResId(context, gameField.game),
+                imageResId =
+                    com.team2207.roboroute.ui.components
+                        .getFieldImageResId(context, gameField.game),
             )
 
             IconButton(

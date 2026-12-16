@@ -12,12 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -32,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -73,9 +66,10 @@ fun NotificationView(
     durationMs: Long = notificationDurationMs,
     onDismiss: () -> Unit = {},
 ) {
-    val progress = remember(id, title, description, level, durationMs) {
-        Animatable(1f)
-    }
+    val progress =
+        remember(id, title, description, level, durationMs) {
+            Animatable(1f)
+        }
     var visible by remember(id) { mutableStateOf(false) }
 
     LaunchedEffect(id, title, description, level, durationMs) {

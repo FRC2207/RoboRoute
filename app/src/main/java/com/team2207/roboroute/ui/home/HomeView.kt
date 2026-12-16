@@ -67,8 +67,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.team2207.roboroute.R
@@ -221,7 +219,9 @@ fun MainView(
             val fieldWidthMeters = if (gameField.width > 0) gameField.width else FIELD_WIDTH_METERS
             val fieldHeightMeters = if (gameField.height > 0) gameField.height else FIELD_HEIGHT_METERS
             val isCenterOrigin = gameField.isCenterOrigin
-            val imageResId = com.team2207.roboroute.ui.components.getFieldImageResId(context, gameField.game)
+            val imageResId =
+                com.team2207.roboroute.ui.components
+                    .getFieldImageResId(context, gameField.game)
 
             val maxWidthPx = constraints.maxWidth.toFloat()
             val maxHeightPx = constraints.maxHeight.toFloat()
