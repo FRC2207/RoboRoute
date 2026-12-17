@@ -21,7 +21,8 @@ fun getFieldImageResId(
     if (game.isBlank() || game == "2026") {
         return R.drawable.field_2026
     }
-    val resId = context.resources.getIdentifier("field_$game", "drawable", context.packageName)
+    val resName = "field_${game.lowercase()}"
+    val resId = context.resources.getIdentifier(resName, "drawable", context.packageName)
     return if (resId != 0) resId else null
 }
 
