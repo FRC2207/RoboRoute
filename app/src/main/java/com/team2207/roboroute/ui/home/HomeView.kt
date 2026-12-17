@@ -69,7 +69,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import com.team2207.roboroute.R
 import com.team2207.roboroute.aoa.NotificationManager
 import com.team2207.roboroute.datastore.ActionType
 import com.team2207.roboroute.datastore.CustomButton
