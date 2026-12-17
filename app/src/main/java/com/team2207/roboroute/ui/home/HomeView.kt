@@ -228,6 +228,7 @@ fun MainView(
             val painter = imageResId?.let { painterResource(id = it) }
             val imgWidth = painter?.intrinsicSize?.width?.takeIf { it > 0 } ?: 1080f
             val imgHeight = painter?.intrinsicSize?.height?.takeIf { it > 0 } ?: 2220f
+            val isLandscape = imgWidth > imgHeight
 
             val scale = min(maxWidthPx / imgWidth, maxHeightPx / imgHeight)
             val density = LocalDensity.current.density
@@ -240,8 +241,8 @@ fun MainView(
             val flipAngle = if (isFlipped) 180f else 0f
 
             // Separate px-per-meter per axis so coordinates map onto the drawn image exactly.
-            val pxPerMeterX = (fitHeightPx / fieldWidthMeters).toFloat()
-            val pxPerMeterY = (fitWidthPx / fieldHeightMeters).toFloat()
+            val pxPerMeterX = if (isLandscape) (fitWidthPx / fieldWidthMeters).toFloat() else (fitHeightPx / fieldWidthMeters).toFloat()
+            val pxPerMeterY = if (isLandscape) (fitHeightPx / fieldHeightMeters).toFloat() else (fitWidthPx / fieldHeightMeters).toFloat()
 
             Box(
                 modifier =
@@ -281,6 +282,7 @@ fun MainView(
                                                 fieldWidthMeters = fieldWidthMeters,
                                                 fieldHeightMeters = fieldHeightMeters,
                                                 isCenterOrigin = isCenterOrigin,
+                                                isLandscape = isLandscape,
                                             )
                                         viewModel.executeRoute(route)
 
@@ -846,6 +848,7 @@ fun processRawRoute(
     fieldWidthMeters: Double = FIELD_WIDTH_METERS,
     fieldHeightMeters: Double = FIELD_HEIGHT_METERS,
     isCenterOrigin: Boolean = false,
+    isLandscape: Boolean = false,
 ): List<ProtoPose2d> {
     if (rawPoints.size < 2) return emptyList()
 
@@ -856,17 +859,33 @@ fun processRawRoute(
     // Helper: Convert Pixels to Meters with alliance flipping support
     fun toMeters(offset: Offset): Offset {
         val unflippedX =
-            if (isCenterOrigin) {
-                (fitHeightPx / 2f - offset.y) / pxPerMeterX
+            if (isLandscape) {
+                if (isCenterOrigin) {
+                    (offset.x - fitWidthPx / 2f) / pxPerMeterX
+                } else {
+                    offset.x / pxPerMeterX
+                }
             } else {
-                (fitHeightPx - offset.y) / pxPerMeterX
+                if (isCenterOrigin) {
+                    (fitHeightPx / 2f - offset.y) / pxPerMeterX
+                } else {
+                    (fitHeightPx - offset.y) / pxPerMeterX
+                }
             }
 
         val unflippedY =
-            if (isCenterOrigin) {
-                (fitWidthPx / 2f - offset.x) / pxPerMeterY
+            if (isLandscape) {
+                if (isCenterOrigin) {
+                    (fitHeightPx / 2f - offset.y) / pxPerMeterY
+                } else {
+                    (fitHeightPx - offset.y) / pxPerMeterY
+                }
             } else {
-                (fitWidthPx - offset.x) / pxPerMeterY
+                if (isCenterOrigin) {
+                    (fitWidthPx / 2f - offset.x) / pxPerMeterY
+                } else {
+                    (fitWidthPx - offset.x) / pxPerMeterY
+                }
             }
 
         return if (isFlipped) {

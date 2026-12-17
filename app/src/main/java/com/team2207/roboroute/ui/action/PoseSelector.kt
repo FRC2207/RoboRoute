@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.team2207.roboroute.R
 import com.team2207.roboroute.aoa.RobotPoseManager
 import com.team2207.roboroute.ui.components.FullScreenImage
 import com.team2207.roboroute.ui.theme.BlueAlliance
@@ -134,9 +133,14 @@ fun PoseSelectorMainView(
             val containerWidth = maxWidth
             val containerHeight = maxHeight
 
-            val painter = painterResource(id = R.drawable.field_2026)
-            val imgWidth = painter.intrinsicSize.width
-            val imgHeight = painter.intrinsicSize.height
+            val imageResId =
+                com.team2207.roboroute.ui.components
+                    .getFieldImageResId(context, gameField.game)
+
+            val painter = imageResId?.let { painterResource(id = it) }
+            val imgWidth = painter?.intrinsicSize?.width?.takeIf { it > 0 } ?: 1080f
+            val imgHeight = painter?.intrinsicSize?.height?.takeIf { it > 0 } ?: 2220f
+            val isLandscape = imgWidth > imgHeight
 
             val scale = min(containerWidth.value / imgWidth, containerHeight.value / imgHeight)
             val fitWidthDp = (imgWidth * scale).dp
@@ -146,29 +150,38 @@ fun PoseSelectorMainView(
             val fitWidthPx = imgWidth * scale * density.density
             val fitHeightPx = imgHeight * scale * density.density
 
-            // Pixels per meter, separate per axis so each maps onto the drawn image exactly.
-            val pxPerMeterX = fitHeightPx / fieldWidthMeters // X (long) -> vertical pixels
-            val pxPerMeterY = fitWidthPx / fieldHeightMeters // Y (short) -> horizontal pixels
+            // Pixels per meter per axis
+            val pxPerMeterX = if (isLandscape) fitWidthPx / fieldWidthMeters else fitHeightPx / fieldWidthMeters
+            val pxPerMeterY = if (isLandscape) fitHeightPx / fieldHeightMeters else fitWidthPx / fieldHeightMeters
 
             if (!isInitialized) {
-                // Pose coordinate maps to the robot's CENTRE.
-                if (isCenterOrigin) {
-                    val xPx = -(initialX / fieldWidthMeters * fitHeightPx)
-                    val yPx = -(initialY / fieldHeightMeters * fitWidthPx)
-                    robotOffset = Offset(yPx.toFloat(), xPx.toFloat())
+                if (isLandscape) {
+                    if (isCenterOrigin) {
+                        val xPx = (initialX / fieldWidthMeters * fitWidthPx)
+                        val yPx = -(initialY / fieldHeightMeters * fitHeightPx)
+                        robotOffset = Offset(xPx.toFloat(), yPx.toFloat())
+                    } else {
+                        val xPx = (initialX / fieldWidthMeters * fitWidthPx)
+                        val yPx = -(initialY / fieldHeightMeters * fitHeightPx)
+                        robotOffset = Offset((xPx - fitWidthPx / 2f).toFloat(), (fitHeightPx / 2f + yPx).toFloat())
+                    }
                 } else {
-                    val xPx = -(initialX / fieldWidthMeters * fitHeightPx)
-                    val yPx = -(initialY / fieldHeightMeters * fitWidthPx)
-                    robotOffset = Offset((fitWidthPx / 2f + yPx).toFloat(), (fitHeightPx / 2f + xPx).toFloat())
+                    if (isCenterOrigin) {
+                        val xPx = -(initialX / fieldWidthMeters * fitHeightPx)
+                        val yPx = -(initialY / fieldHeightMeters * fitWidthPx)
+                        robotOffset = Offset(yPx.toFloat(), xPx.toFloat())
+                    } else {
+                        val xPx = -(initialX / fieldWidthMeters * fitHeightPx)
+                        val yPx = -(initialY / fieldHeightMeters * fitWidthPx)
+                        robotOffset = Offset((fitWidthPx / 2f + yPx).toFloat(), (fitHeightPx / 2f + xPx).toFloat())
+                    }
                 }
                 isInitialized = true
             }
 
             FullScreenImage(
                 modifier = Modifier.fillMaxSize(),
-                imageResId =
-                    com.team2207.roboroute.ui.components
-                        .getFieldImageResId(context, gameField.game),
+                imageResId = imageResId,
             )
 
             IconButton(
@@ -196,16 +209,32 @@ fun PoseSelectorMainView(
                     if (!isNavigating) {
                         isNavigating = true
                         val confirmX =
-                            if (isCenterOrigin) {
-                                (-robotOffset.y / fitHeightPx) * fieldWidthMeters
+                            if (isLandscape) {
+                                if (isCenterOrigin) {
+                                    (robotOffset.x / fitWidthPx) * fieldWidthMeters
+                                } else {
+                                    ((robotOffset.x + fitWidthPx / 2f) / fitWidthPx) * fieldWidthMeters
+                                }
                             } else {
-                                ((fitHeightPx / 2f - robotOffset.y) / fitHeightPx) * fieldWidthMeters
+                                if (isCenterOrigin) {
+                                    (-robotOffset.y / fitHeightPx) * fieldWidthMeters
+                                } else {
+                                    ((fitHeightPx / 2f - robotOffset.y) / fitHeightPx) * fieldWidthMeters
+                                }
                             }
                         val confirmY =
-                            if (isCenterOrigin) {
-                                (-robotOffset.x / fitWidthPx) * fieldHeightMeters
+                            if (isLandscape) {
+                                if (isCenterOrigin) {
+                                    (-robotOffset.y / fitHeightPx) * fieldHeightMeters
+                                } else {
+                                    ((fitHeightPx / 2f - robotOffset.y) / fitHeightPx) * fieldHeightMeters
+                                }
                             } else {
-                                ((fitWidthPx / 2f - robotOffset.x) / fitWidthPx) * fieldHeightMeters
+                                if (isCenterOrigin) {
+                                    (-robotOffset.x / fitWidthPx) * fieldHeightMeters
+                                } else {
+                                    ((fitWidthPx / 2f - robotOffset.x) / fitWidthPx) * fieldHeightMeters
+                                }
                             }
                         onConfirm(confirmX, confirmY, robotRotation.toDouble())
                         onBack()
@@ -266,16 +295,32 @@ fun PoseSelectorMainView(
                         .padding(12.dp),
             ) {
                 val frcX =
-                    if (isCenterOrigin) {
-                        (-robotOffset.y / fitHeightPx) * fieldWidthMeters
+                    if (isLandscape) {
+                        if (isCenterOrigin) {
+                            (robotOffset.x / fitWidthPx) * fieldWidthMeters
+                        } else {
+                            ((robotOffset.x + fitWidthPx / 2f) / fitWidthPx) * fieldWidthMeters
+                        }
                     } else {
-                        ((fitHeightPx / 2f - robotOffset.y) / fitHeightPx) * fieldWidthMeters
+                        if (isCenterOrigin) {
+                            (-robotOffset.y / fitHeightPx) * fieldWidthMeters
+                        } else {
+                            ((fitHeightPx / 2f - robotOffset.y) / fitHeightPx) * fieldWidthMeters
+                        }
                     }
                 val frcY =
-                    if (isCenterOrigin) {
-                        (-robotOffset.x / fitWidthPx) * fieldHeightMeters
+                    if (isLandscape) {
+                        if (isCenterOrigin) {
+                            (-robotOffset.y / fitHeightPx) * fieldHeightMeters
+                        } else {
+                            ((fitHeightPx / 2f - robotOffset.y) / fitHeightPx) * fieldHeightMeters
+                        }
                     } else {
-                        ((fitWidthPx / 2f - robotOffset.x) / fitWidthPx) * fieldHeightMeters
+                        if (isCenterOrigin) {
+                            (-robotOffset.x / fitWidthPx) * fieldHeightMeters
+                        } else {
+                            ((fitWidthPx / 2f - robotOffset.x) / fitWidthPx) * fieldHeightMeters
+                        }
                     }
 
                 Text(text = "X: ${"%.2f".format(frcX)}m", color = Color.Red, fontSize = 16.sp, fontWeight = FontWeight.Bold)
