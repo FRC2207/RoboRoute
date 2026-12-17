@@ -11,6 +11,9 @@ import com.team2207.roboroute.datastore.ActionType
 import com.team2207.roboroute.datastore.AppData
 import com.team2207.roboroute.datastore.ButtonLayout
 import com.team2207.roboroute.datastore.CustomButton
+import com.team2207.roboroute.datastore.GameField
+import com.team2207.roboroute.datastore.GameFieldRepository
+import com.team2207.roboroute.datastore.GameFieldSerializer
 import com.team2207.roboroute.datastore.LayoutRepository
 import com.team2207.roboroute.datastore.Pose2d
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +28,7 @@ class HomeViewModel(
 ) : AndroidViewModel(application) {
     private val layoutRepository = LayoutRepository(application)
     private val actionRepository = ActionRepository(application)
+    private val gameFieldRepository = GameFieldRepository(application)
 
     val livePose: StateFlow<Pose2d> = RobotPoseManager.livePose
     val isPoseValid: StateFlow<Boolean> = RobotPoseManager.isPoseValid
@@ -52,6 +56,13 @@ class HomeViewModel(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = AppData.getDefaultInstance(),
+        )
+
+    val gameField: StateFlow<GameField> =
+        gameFieldRepository.gameFieldFlow.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = GameFieldSerializer.defaultValue,
         )
 
     private val _isEditing = MutableStateFlow(false)
