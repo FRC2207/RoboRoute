@@ -246,7 +246,8 @@ fun SettingsView(
                 }
 
                 Text(
-                    text = "Field Dimensions: ${gameField.width}m × ${gameField.height}m (${if (gameField.isCenterOrigin) "Center Origin" else "Corner Origin"})",
+                    text =
+                        "Field Dimensions: ${gameField.width}m × ${gameField.height}m (${if (gameField.isCenterOrigin) "Center Origin" else "Corner Origin"})",
                     color = Color.Gray,
                     fontSize = 13.sp,
                     modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
