@@ -28,3 +28,12 @@
   --ifm-color-primary-lightest: #fb7833;
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
 }
+
+/*
+Docs sidebar: Docusaurus leaves the menu's right padding to the scrollbar
+gutter, which is zero with overlay scrollbars, so the highlight box ran into the
+sidebar border. Pad the right side to match the left.
+ */
+.theme-doc-sidebar-menu {
+  padding-right: 0.5rem;
+}
