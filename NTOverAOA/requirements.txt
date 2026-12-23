@@ -5,3 +5,4 @@ adb-shell[usb]
 crossfiledialog
 websocket-client
 ruff==0.16.6
+lefthook==2.3.3
