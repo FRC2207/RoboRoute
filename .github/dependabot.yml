@@ -4,6 +4,9 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # Pinned on purpose; bump by hand in gradle/libs.versions.toml. also update the version in NTOverAOA/requriments.txt
+      - dependency-name: "lefthook"
     groups:
       android-deps:
         patterns:
