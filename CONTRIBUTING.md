@@ -17,8 +17,7 @@ We use [ktlint](https://ktlint.github.io/ktlint) to help with formatting and cod
   - Format: `./gradlew ktlintFormat`
 
 > [!NOTE]
-> always run `ktlintFormat` before commiting
-
+> `ktlintFormat` is run automattically before commiting using [lefthook](lefthook.dev) pre commit hooks which should be installed with the project dependencies.
 
 ## NTOverAOA
 ### What you'll need
@@ -43,7 +42,7 @@ ruff format
 ```
 
 > [!NOTE]
-> Always run `ruff format` before commiting
+> `ruff format` is run automattically before commiting using [lefthook](lefthook.dev) pre commit hooks which should be installed with the project dependencies.
 
 
 ## Documentation (Docusarus)
