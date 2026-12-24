@@ -69,7 +69,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import com.team2207.roboroute.R
 import com.team2207.roboroute.aoa.NotificationManager
 import com.team2207.roboroute.datastore.ActionType
 import com.team2207.roboroute.datastore.CustomButton
@@ -107,6 +106,8 @@ fun MainView(
     val isEditing by viewModel.isEditing.collectAsState()
     val layout by viewModel.layout.collectAsState()
     val appData by viewModel.appData.collectAsState()
+    val gameField by viewModel.gameField.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val livePose by viewModel.livePose.collectAsState()
     val isPoseValid by viewModel.isPoseValid.collectAsState()
     val isRedAlliance by viewModel.isRedAlliance.collectAsState()
@@ -214,25 +215,34 @@ fun MainView(
                     .fillMaxSize()
                     .padding(innerPadding),
         ) {
+            val fieldWidthMeters = if (gameField.width > 0) gameField.width else FIELD_WIDTH_METERS
+            val fieldHeightMeters = if (gameField.height > 0) gameField.height else FIELD_HEIGHT_METERS
+            val isCenterOrigin = gameField.isCenterOrigin
+            val imageResId =
+                com.team2207.roboroute.ui.components
+                    .getFieldImageResId(context, gameField.game)
+
             val maxWidthPx = constraints.maxWidth.toFloat()
             val maxHeightPx = constraints.maxHeight.toFloat()
 
-            val painter = painterResource(id = R.drawable.field_2026)
-            val imgSize = painter.intrinsicSize
-            val scale = min(maxWidthPx / imgSize.width, maxHeightPx / imgSize.height)
+            val painter = imageResId?.let { painterResource(id = it) }
+            val imgWidth = painter?.intrinsicSize?.width?.takeIf { it > 0 } ?: 1080f
+            val imgHeight = painter?.intrinsicSize?.height?.takeIf { it > 0 } ?: 2220f
+            val isLandscape = imgWidth > imgHeight
+
+            val scale = min(maxWidthPx / imgWidth, maxHeightPx / imgHeight)
             val density = LocalDensity.current.density
-            val fitWidthDp = (imgSize.width * scale / density).dp
-            val fitHeightDp = (imgSize.height * scale / density).dp
-            val fitWidthPx = imgSize.width * scale
-            val fitHeightPx = imgSize.height * scale
+            val fitWidthDp = (imgWidth * scale / density).dp
+            val fitHeightDp = (imgHeight * scale / density).dp
+            val fitWidthPx = imgWidth * scale
+            val fitHeightPx = imgHeight * scale
 
             val isFlipped = isRedAlliance
             val flipAngle = if (isFlipped) 180f else 0f
 
             // Separate px-per-meter per axis so coordinates map onto the drawn image exactly.
-            // Portrait image: field X (long, 16.54175 m) runs vertically, field Y (short, 8.0137 m) horizontally.
-            val pxPerMeterX = (fitHeightPx / FIELD_WIDTH_METERS).toFloat()
-            val pxPerMeterY = (fitWidthPx / FIELD_HEIGHT_METERS).toFloat()
+            val pxPerMeterX = if (isLandscape) (fitWidthPx / fieldWidthMeters).toFloat() else (fitHeightPx / fieldWidthMeters).toFloat()
+            val pxPerMeterY = if (isLandscape) (fitHeightPx / fieldHeightMeters).toFloat() else (fitWidthPx / fieldHeightMeters).toFloat()
 
             Box(
                 modifier =
@@ -242,6 +252,7 @@ fun MainView(
             ) {
                 FullScreenImage(
                     modifier = Modifier.fillMaxSize(),
+                    imageResId = imageResId,
                 )
             }
 
@@ -268,6 +279,10 @@ fun MainView(
                                                 fitWidthPx,
                                                 fitHeightPx,
                                                 isFlipped = isRedAlliance,
+                                                fieldWidthMeters = fieldWidthMeters,
+                                                fieldHeightMeters = fieldHeightMeters,
+                                                isCenterOrigin = isCenterOrigin,
+                                                isLandscape = isLandscape,
                                             )
                                         viewModel.executeRoute(route)
 
@@ -311,34 +326,56 @@ fun MainView(
                     }
                 }
                 if (isPoseValid) {
-                    val xMeter = if (isFlipped) FIELD_WIDTH_METERS - livePose.x else livePose.x
-                    val yMeter = if (isFlipped) FIELD_HEIGHT_METERS - livePose.y else livePose.y
-
-                    // Unflipped, the blue-wall origin (0,0) sits at the bottom-right of the
-                    // portrait image, +X toward the red wall (up), +Y toward the left border.
-                    // X (long) -> Vertical offset, Y (short) -> Horizontal offset.
-                    val xOffsetDp = -(xMeter * pxPerMeterX / density).dp
-                    val yOffsetDp = -(yMeter * pxPerMeterY / density).dp
-
                     val robotWidthDp = (appData.robotWidth * pxPerMeterY / density).dp
                     val robotLengthDp = (appData.robotLength * pxPerMeterX / density).dp
 
-                    RobotVisual(
-                        modifier =
-                            Modifier
-                                .align(Alignment.BottomEnd)
-                                .offset(yOffsetDp + (robotWidthDp / 2), xOffsetDp + (robotLengthDp / 2))
-                                .graphicsLayer {
-                                    rotationZ =
-                                        Math
-                                            .toDegrees(
-                                                livePose.rotation + (if (isFlipped) Math.PI else 0.0),
-                                            ).toFloat()
-                                },
-                        showControls = false,
-                        robotWidth = robotWidthDp,
-                        robotLength = robotLengthDp,
-                    )
+                    if (isCenterOrigin) {
+                        val xMeter = if (isFlipped) -livePose.x else livePose.x
+                        val yMeter = if (isFlipped) -livePose.y else livePose.y
+
+                        val xOffsetDp = -(xMeter * pxPerMeterX / density).dp
+                        val yOffsetDp = -(yMeter * pxPerMeterY / density).dp
+
+                        RobotVisual(
+                            modifier =
+                                Modifier
+                                    .align(Alignment.Center)
+                                    .offset(yOffsetDp, xOffsetDp)
+                                    .graphicsLayer {
+                                        rotationZ =
+                                            Math
+                                                .toDegrees(
+                                                    livePose.rotation + (if (isFlipped) Math.PI else 0.0),
+                                                ).toFloat()
+                                    },
+                            showControls = false,
+                            robotWidth = robotWidthDp,
+                            robotLength = robotLengthDp,
+                        )
+                    } else {
+                        val xMeter = if (isFlipped) fieldWidthMeters - livePose.x else livePose.x
+                        val yMeter = if (isFlipped) fieldHeightMeters - livePose.y else livePose.y
+
+                        val xOffsetDp = -(xMeter * pxPerMeterX / density).dp
+                        val yOffsetDp = -(yMeter * pxPerMeterY / density).dp
+
+                        RobotVisual(
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .offset(yOffsetDp + (robotWidthDp / 2), xOffsetDp + (robotLengthDp / 2))
+                                    .graphicsLayer {
+                                        rotationZ =
+                                            Math
+                                                .toDegrees(
+                                                    livePose.rotation + (if (isFlipped) Math.PI else 0.0),
+                                                ).toFloat()
+                                    },
+                            showControls = false,
+                            robotWidth = robotWidthDp,
+                            robotLength = robotLengthDp,
+                        )
+                    }
                 }
 
                 layout.buttonsList.forEach { button ->
@@ -808,6 +845,10 @@ fun processRawRoute(
     fitWidthPx: Float,
     fitHeightPx: Float,
     isFlipped: Boolean,
+    fieldWidthMeters: Double = FIELD_WIDTH_METERS,
+    fieldHeightMeters: Double = FIELD_HEIGHT_METERS,
+    isCenterOrigin: Boolean = false,
+    isLandscape: Boolean = false,
 ): List<ProtoPose2d> {
     if (rawPoints.size < 2) return emptyList()
 
@@ -817,14 +858,45 @@ fun processRawRoute(
 
     // Helper: Convert Pixels to Meters with alliance flipping support
     fun toMeters(offset: Offset): Offset {
-        val unflippedX = (fitHeightPx - offset.y) / pxPerMeterX
-        val unflippedY = (fitWidthPx - offset.x) / pxPerMeterY
+        val unflippedX =
+            if (isLandscape) {
+                if (isCenterOrigin) {
+                    (offset.x - fitWidthPx / 2f) / pxPerMeterX
+                } else {
+                    offset.x / pxPerMeterX
+                }
+            } else {
+                if (isCenterOrigin) {
+                    (fitHeightPx / 2f - offset.y) / pxPerMeterX
+                } else {
+                    (fitHeightPx - offset.y) / pxPerMeterX
+                }
+            }
+
+        val unflippedY =
+            if (isLandscape) {
+                if (isCenterOrigin) {
+                    (fitHeightPx / 2f - offset.y) / pxPerMeterY
+                } else {
+                    (fitHeightPx - offset.y) / pxPerMeterY
+                }
+            } else {
+                if (isCenterOrigin) {
+                    (fitWidthPx / 2f - offset.x) / pxPerMeterY
+                } else {
+                    (fitWidthPx - offset.x) / pxPerMeterY
+                }
+            }
 
         return if (isFlipped) {
-            Offset(
-                x = (FIELD_WIDTH_METERS - unflippedX).toFloat(),
-                y = (FIELD_HEIGHT_METERS - unflippedY).toFloat(),
-            )
+            if (isCenterOrigin) {
+                Offset(-unflippedX, -unflippedY)
+            } else {
+                Offset(
+                    x = (fieldWidthMeters - unflippedX).toFloat(),
+                    y = (fieldHeightMeters - unflippedY).toFloat(),
+                )
+            }
         } else {
             Offset(x = unflippedX, y = unflippedY)
         }

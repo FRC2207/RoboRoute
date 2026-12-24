@@ -13,11 +13,15 @@ import com.team2207.roboroute.datastore.ActionType
 import com.team2207.roboroute.datastore.AppData
 import com.team2207.roboroute.datastore.ButtonLayout
 import com.team2207.roboroute.datastore.CustomButton
+import com.team2207.roboroute.datastore.GameField
+import com.team2207.roboroute.datastore.GameFieldRepository
+import com.team2207.roboroute.datastore.GameFieldSerializer
 import com.team2207.roboroute.datastore.LayoutRepository
 import com.team2207.roboroute.datastore.Pose2d
 import com.team2207.roboroute.model.ActionExport
 import com.team2207.roboroute.model.BackupModel
 import com.team2207.roboroute.model.ButtonExport
+import com.team2207.roboroute.model.GAME_PRESETS
 import com.team2207.roboroute.model.PoseExport
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +36,7 @@ class SettingsViewModel(
 ) : AndroidViewModel(application) {
     private val actionRepository = ActionRepository(application)
     private val layoutRepository = LayoutRepository(application)
+    private val gameFieldRepository = GameFieldRepository(application)
     private val gson = GsonBuilder().setPrettyPrinting().create()
 
     val appData: StateFlow<AppData> =
@@ -40,6 +45,50 @@ class SettingsViewModel(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = AppData.getDefaultInstance(),
         )
+
+    val gameField: StateFlow<GameField> =
+        gameFieldRepository.gameFieldFlow.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = GameFieldSerializer.defaultValue,
+        )
+
+    fun updateGameField(
+        game: String,
+        width: Double,
+        height: Double,
+    ) {
+        viewModelScope.launch {
+            gameFieldRepository.updateGameField(game, width, height)
+        }
+    }
+
+    fun updateGame(game: String) {
+        viewModelScope.launch {
+            gameFieldRepository.updateGame(game)
+        }
+    }
+
+    fun selectGame(gameName: String) {
+        val preset = GAME_PRESETS.firstOrNull { it.name == gameName } ?: GAME_PRESETS.first()
+        viewModelScope.launch {
+            gameFieldRepository.updateGameField(
+                game = preset.name,
+                width = preset.widthMeters,
+                height = preset.heightMeters,
+                isCenterOrigin = preset.isCenterOrigin,
+            )
+        }
+    }
+
+    fun updateFieldDimensions(
+        width: Double,
+        height: Double,
+    ) {
+        viewModelScope.launch {
+            gameFieldRepository.updateDimensions(width, height)
+        }
+    }
 
     fun saveAction(action: Action) {
         viewModelScope.launch {
