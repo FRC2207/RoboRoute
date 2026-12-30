@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://lefthook.dev/schema.json
+#
+# Git hooks for RoboRoute. Android Studio/Gradle builds install these
+# automatically (see the installLefthook task in build.gradle.kts); Python-only
+# contributors get lefthook from NTOverAOA/requirements.txt and run
+# `lefthook install` once.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: ktlint
+      glob: "app/**/*.{kt,kts}"
+      run: ./gradlew :app:ktlintFormat
+      stage_fixed: true
+
+    - name: ruff
+      root: "NTOverAOA/"
+      glob: "*.{py,pyi}"
+      run: ruff check --fix {staged_files} && ruff format {staged_files}
+      stage_fixed: true

@@ -18,6 +18,7 @@ usbSerial = "3.8.0"
 ktlint = "14.2.0"
 uiVersion = "1.12.1"
 foundation = "1.12.1"
+lefthook = "2.3.3"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
