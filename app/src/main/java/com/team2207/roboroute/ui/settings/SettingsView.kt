@@ -25,7 +25,10 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.team2207.roboroute.aoa.SerialLogManager
+import com.team2207.roboroute.model.GAME_PRESETS
 import com.team2207.roboroute.ui.action.ActionCreationScreen
 import com.team2207.roboroute.ui.theme.returnPrimaryColor
 import com.team2207.roboroute.ui.theme.returnSecondaryColor
@@ -79,6 +83,8 @@ fun SettingsView(
     val appData by viewModel.appData.collectAsState()
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val gameField by viewModel.gameField.collectAsState()
+    var dropdownExpanded by remember { mutableStateOf(false) }
 
     // Local state to avoid cursor jumping. Prefilled from the saved value and kept in sync
     // whenever the saved value changes externally, but never while the field is being edited.
@@ -205,6 +211,47 @@ fun SettingsView(
                         .padding(top = 70.dp)
                         .padding(horizontal = 16.dp),
             ) {
+                @OptIn(ExperimentalMaterial3Api::class)
+                ExposedDropdownMenuBox(
+                    expanded = dropdownExpanded,
+                    onExpandedChange = { dropdownExpanded = !dropdownExpanded },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    OutlinedTextField(
+                        value = if (gameField.game.isNotEmpty()) gameField.game else "2026",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Selected Game") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded) },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(),
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = dropdownExpanded,
+                        onDismissRequest = { dropdownExpanded = false },
+                    ) {
+                        GAME_PRESETS.forEach { preset ->
+                            DropdownMenuItem(
+                                text = { Text("Game ${preset.name} (${preset.widthMeters}m × ${preset.heightMeters}m)") },
+                                onClick = {
+                                    viewModel.selectGame(preset.name)
+                                    dropdownExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text =
+                        "Field Dimensions: ${gameField.width}m × ${gameField.height}m (${if (gameField.isCenterOrigin) "Center Origin" else "Corner Origin"})",
+                    color = Color.Gray,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                )
                 OutlinedTextField(
                     value = localNtPath,
                     onValueChange = { localNtPath = it },

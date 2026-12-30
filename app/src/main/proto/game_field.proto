@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+option java_package = "com.team2207.roboroute.datastore";
+option java_multiple_files = true;
+
+message GameField {
+  string game = 1;
+  double width = 2;
+  double height = 3;
+  bool is_center_origin = 4;
+}
